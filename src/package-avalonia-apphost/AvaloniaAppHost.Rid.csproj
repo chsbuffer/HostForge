@@ -104,6 +104,7 @@
       <!-- %24 keeps the MSBuild expressions literal in the generated props. -->
       <_AvaloniaRidRegistration Include="@(_AvaloniaPackTfm)">
         <Text><![CDATA[    <AvaloniaAppHostRids Include="$(AvaloniaHostRid)">
+      <AppHostPackageFamily>$(AvaloniaAppHostPackageId)</AppHostPackageFamily>
       <AppHostTemplateTfm>%(Identity)</AppHostTemplateTfm>
       <AppHostTemplatePath>%24([MSBuild]::NormalizePath('%24(MSBuildThisFileDirectory)', '..', 'template/%(Identity)/$(AvaloniaHostRid)/apphost$(_AvaloniaPackRidExtension)'))</AppHostTemplatePath>
       <SingleFileHostTemplatePath>%24([MSBuild]::NormalizePath('%24(MSBuildThisFileDirectory)', '..', 'template/%(Identity)/$(AvaloniaHostRid)/singlefilehost$(_AvaloniaPackRidExtension)'))</SingleFileHostTemplatePath>

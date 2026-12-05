@@ -484,6 +484,8 @@ public class AvaloniaAppHostTests
         {
             if (registration.GetProperty("Identity").GetString() != rid)
                 throw new InvalidOperationException($"{rid} package registers another RID: {registration}");
+            if (registration.GetProperty("AppHostPackageFamily").GetString() != RepoContext.AvaloniaAppHostPackageId)
+                throw new InvalidOperationException($"{rid} package registers another family: {registration}");
 
             string tfm = registration.GetProperty("AppHostTemplateTfm").GetString()!;
             foreach ((string metadata, string host) in new[] { ("AppHostTemplatePath", "apphost.exe"), ("SingleFileHostTemplatePath", "singlefilehost.exe") })

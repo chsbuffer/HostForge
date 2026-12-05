@@ -4,7 +4,7 @@ Prelinked Avalonia 12 apphost and single-file host templates for .NET 10 (10.0.1
 
 ## Packages
 
-Two package families differ only in the SkiaSharp line linked into the templates. Reference packages of one family only.
+Two package families differ only in the SkiaSharp line linked into the templates. Reference packages of one family only; a build that references both stops with an error.
 
 | Templates | SkiaSharp 3, which Avalonia 12 depends on | SkiaSharp 4, the newest release |
 |---|---|---|

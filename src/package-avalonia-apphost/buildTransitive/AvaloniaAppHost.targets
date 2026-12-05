@@ -33,7 +33,18 @@
         Condition="'$(_AvaloniaTemplateRidLower)' != ''
                    and $([System.String]::Copy('%(Identity)').ToLowerInvariant()) == '$(_AvaloniaTemplateRidLower)'
                    and $([System.String]::Copy('%(AppHostTemplateTfm)').ToLowerInvariant()) == '$(_AvaloniaTemplateTfmLower)'" />
+      <_AvaloniaAppHostFamily Include="@(AvaloniaAppHostRids->'%(AppHostPackageFamily)'->Distinct())" />
     </ItemGroup>
+
+    <!--
+      The families link different SkiaSharp lines, and restore raises the managed SkiaSharp to the newer one, so
+      the templates of one family would load against the managed code of the other. Packages from before the
+      AppHostPackageFamily metadata are found by their second template for the same RID and TFM.
+    -->
+    <Error Condition="'$(TargetFramework)' != '' and @(_AvaloniaAppHostFamily->Count()) &gt; 1"
+           Text="Packages of more than one Avalonia AppHost family are referenced: @(_AvaloniaAppHostFamily, ', '). Reference the packages of one family only." />
+    <Error Condition="'$(TargetFramework)' != '' and @(_AvaloniaMatchedRid->Count()) &gt; 1"
+           Text="More than one Avalonia AppHost template is registered for TargetFramework '$(_AvaloniaTemplateTfm)' and RuntimeIdentifier '$(_AvaloniaTemplateRid)': @(_AvaloniaMatchedRid->'%(AppHostTemplatePath)', ', '). Reference the packages of one family only." />
 
     <!--
       NativeAOT and UseAppHost=false run without an apphost, so nothing would load the libraries that the
