@@ -39,7 +39,7 @@
   <PropertyGroup>
     <TargetAvaloniaVersion>12.0</TargetAvaloniaVersion>
     <_AppHostPatch>8</_AppHostPatch>
-    <_AppHostSkia4Patch>9</_AppHostSkia4Patch>
+    <_AppHostSkia4Patch>8</_AppHostSkia4Patch>
     <_Preview Condition="'$(_Preview)' == ''"></_Preview>
     <_AppHostPreviewSuffix Condition="'$(_Preview)' != ''">-$(_Preview)</_AppHostPreviewSuffix>
 

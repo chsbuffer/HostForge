@@ -20,7 +20,7 @@
       }
     },
     "ChsBuffer.Avalonia.AppHost.Skia4": {
-      "12.0.9": {
+      "12.0.8": {
         "variant": "skia4",
         "inputs": {
           "runtimes": {
