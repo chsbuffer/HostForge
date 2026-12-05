@@ -206,7 +206,7 @@ TOOL_FILES = list(dict.fromkeys([tool.path for tool in upstream.TOOLS] + [upstre
 
 
 def fake_upstream(root, dotnet=False, security=True, mismatched_vmr=False, avalonia=False, avalonia_skia=None,
-                  skiasharp=False, vulnerable=False, angle_head=None, eol=(), angle_depot_tools=None,
+                  skiasharp=False, vulnerable=False, vulnerable_skiasharp=None, angle_head=None, eol=(), angle_depot_tools=None,
                   avalonia_minor=False, avalonia_major=False, skiasharp_milestone=False, tools=False, llvm=None,
                   skiasharp_build=None):
     """A FakeClient whose releases are the repository's pins plus the requested newer releases."""
@@ -308,6 +308,9 @@ def fake_upstream(root, dotnet=False, security=True, mismatched_vmr=False, avalo
     base = {"skiasharp": [{"url": "https://example.invalid/old", "severity": 2, "versions": "(, 1.0.0)"}]}
     if vulnerable:
         base["avalonia"] = [{"url": "https://example.invalid/advisory", "severity": 3, "versions": f"[{current}]"}]
+    if vulnerable_skiasharp:
+        base["skiasharp"].append({"url": "https://example.invalid/skia", "severity": 2,
+                                  "versions": f"[{vulnerable_skiasharp}]"})
     client.add_json(upstream.NUGET_VULNERABILITIES, [{"@name": "base", "@id": "https://example.invalid/base.json"},
                                                      {"@name": "update", "@id": "https://example.invalid/update.json"}])
     client.add_json("https://example.invalid/base.json", base)
@@ -517,6 +520,17 @@ class ApplyTests(UpstreamTestCase):
         self.assertEqual(before, self.snapshot())
         self.assertIn("not applied", stdout)
         self.assertIn("SkiaSharp", stdout)
+
+    def test_inputs_move_a_vulnerable_skiasharp_line_to_its_newest_release(self):
+        line, other = self.pinned["skiasharp-versions"][-1], self.pinned["skiasharp-versions"][0]
+        client = fake_upstream(self.root, skiasharp=True, skiasharp_milestone=True, vulnerable_skiasharp=line)
+        code, _, stderr, metadata = self.apply(client)
+        self.assertEqual(0, code, stderr)
+        self.assertEqual({"before": True, "after": False}, {key: metadata["security"][key] for key in ("before", "after")})
+        sources = repo_versions.load(self.root)["skiasharp-sources"]
+        self.assertEqual([other, skiasharp_milestone_version(line)], sorted(sources, key=package_inputs.version_key),
+                         "only the vulnerable line moves, to the newest release of its major")
+        self.assert_consistent()
 
     def test_inputs_leave_skiasharp_to_its_line_groups(self):
         before = self.snapshot()

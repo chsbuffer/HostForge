@@ -521,7 +521,7 @@ native RID 包及聚合包统一使用上游版本的前三段加第四段修复
 
 | 组 | 内容 |
 | --- | --- |
-| `inputs` | .NET 运行时补丁版、Avalonia 补丁版、固定 ANGLE 分支上的新提交 |
+| `inputs` | .NET 运行时补丁版、Avalonia 补丁版、固定 ANGLE 分支上的新提交；固定的 SkiaSharp 或 HarfBuzzSharp 版本有 NuGet 安全公告时，也把该 SkiaSharp 线移到同主版本最新版（与 `skiasharp-<major>` 组相同），使 workflow 检查的安全结论覆盖 SkiaSharp |
 | `avalonia-minor` | 同主版本的新 Avalonia minor（它声明的 SkiaSharp、HarfBuzzSharp、ANGLE 版本不变时） |
 | `skiasharp-<major>` | 同主版本最新的 SkiaSharp 版本（补丁版或新里程碑），每条版本线一组；只维护最新版，不提议更旧的补丁版 |
 | `tools` | Task、uv、conan、ninja、TUnit、Microsoft.Build.Locator |

@@ -16,12 +16,15 @@
           releases, each with the apply group that handles it. Writes a Markdown summary to $GITHUB_STEP_SUMMARY
           when set. Exit code 1 (with --fail-on-security only): a newer .NET security release, an end-of-life
           .NET channel or a vulnerable pinned package; 2: the .NET or advisory check could not complete.
-  apply   [--group NAME] [--dotnet] [--avalonia] [--angle] [--keep-going] [--metadata FILE] [--dry-run]
+  apply   [--group NAME] [--dotnet] [--avalonia] [--skiasharp] [--angle] [--keep-going] [--metadata FILE]
+          [--dry-run]
           Update the files of one group, computed from the repository as it is (one pull request per group):
             inputs          (default) .NET runtime patch releases with the official Linux build
                             containers of their VMR commit (a preview pin is report only), the Avalonia patch
-                            release of the pinned minor and the head of the pinned ANGLE branch with the
-                            depot_tools revision of its DEPS. --dotnet, --avalonia and --angle select a subset.
+                            release of the pinned minor, the newest release of a SkiaSharp line whose pinned
+                            SkiaSharp or HarfBuzzSharp version has a NuGet advisory, and the head of the pinned
+                            ANGLE branch with the depot_tools revision of its DEPS. --dotnet, --avalonia,
+                            --skiasharp and --angle select a subset.
             avalonia-minor  the newest release of the newest Avalonia minor of the pinned major, when it declares
                             the SkiaSharp, HarfBuzzSharp and ANGLE versions of the pinned Avalonia; otherwise
                             report only, like newer majors.
@@ -117,7 +120,7 @@ LLVM_ACTION = ".github/actions/install-llvm/action.yml"
 PYPROJECT = "pyproject.toml"
 LLVM_NOTE = ("This changes the compiled binaries but bumps no package version, so merging does not republish "
              "anything. To republish, bump the package versions in this pull request.")
-INPUT_KINDS = ("dotnet", "avalonia", "angle")
+INPUT_KINDS = ("dotnet", "avalonia", "skiasharp", "angle")
 TITLE_LENGTH = 72
 
 _VERSION = re.compile(r"\d+(?:\.\d+){1,3}")
@@ -1754,6 +1757,28 @@ def _skiasharp_line(run, line, version):
     return skiasharp_update(run, line, source, build) if build else []
 
 
+def plan_skiasharp_security(run):
+    """The newest release of each pinned SkiaSharp line whose SkiaSharp or HarfBuzzSharp version has a NuGet
+    advisory. The skiasharp-<N> group proposes the same release; the inputs group carries it as well because its
+    security verdict is the one the workflow checks."""
+    def lookup():
+        vulnerable = {(item["package"], item["version"]) for item in vulnerability_report(run.client, run.pinned)
+                      if item["advisories"]}
+        lines = [line for line in run.pinned["skiasharp-versions"]
+                 if ("SkiaSharp", line) in vulnerable
+                 or ("HarfBuzzSharp", run.pinned["skiasharp-sources"][line]["harfbuzz"]) in vulnerable]
+        stable = skiasharp_versions(run.client) if lines else []
+        return {line: skiasharp_target(stable, line) for line in lines}
+
+    updates = []
+    for line, target in (run.attempt("SkiaSharp advisories", lookup) or {}).items():
+        if target:
+            updates += _skiasharp_line(run, line, target)
+        else:
+            run.notes.append(f"SkiaSharp {line} has an advisory and no newer release of its major")
+    return updates
+
+
 def plan_skiasharp_major(run, major):
     """The newest release of the pinned SkiaSharp `major`.x line; newer majors are report only."""
     line = next(line for line in run.pinned["skiasharp-versions"] if _numbers(line, 1)[0] == major)
@@ -1831,8 +1856,10 @@ def plan_angle(run):
 
 
 def plan_inputs(run, selection):
-    """.NET, Avalonia and ANGLE; without --keep-going any failed lookup aborts the whole run."""
-    planners = {"dotnet": plan_dotnet, "avalonia": plan_avalonia, "angle": plan_angle}
+    """.NET, Avalonia, SkiaSharp security releases and ANGLE; without --keep-going any failed lookup aborts the
+    whole run."""
+    planners = {"dotnet": plan_dotnet, "avalonia": plan_avalonia, "skiasharp": plan_skiasharp_security,
+                "angle": plan_angle}
     updates = []
     for kind in INPUT_KINDS:
         if kind not in selection:
@@ -2267,6 +2294,8 @@ def main(argv=None, client=None):
                        help="inputs (default), avalonia-minor, skiasharp-<major>, tools or llvm; see `groups`")
     apply.add_argument("--dotnet", action="store_true", help="inputs group: .NET runtime patch releases")
     apply.add_argument("--avalonia", action="store_true", help="inputs group: Avalonia patch release of the pinned minor")
+    apply.add_argument("--skiasharp", action="store_true",
+                       help="inputs group: the newest release of SkiaSharp lines with a NuGet advisory")
     apply.add_argument("--angle", action="store_true", help="inputs group: head of the pinned ANGLE branch")
     apply.add_argument("--keep-going", action="store_true",
                        help="record a failed lookup other than .NET and skip that item instead of aborting")
@@ -2279,7 +2308,7 @@ def main(argv=None, client=None):
     if args.command == "lock" and args.base and not args.check:
         parser.error("lock --base requires --check")
     if args.command == "apply" and args.group != "inputs" and any(getattr(args, name) for name in INPUT_KINDS):
-        parser.error("--dotnet, --avalonia and --angle select parts of the inputs group only")
+        parser.error("--dotnet, --avalonia, --skiasharp and --angle select parts of the inputs group only")
     client = client or Client(token=os.environ.get("GITHUB_TOKEN") or None)
     handlers = {"lock": command_lock, "check": command_check, "groups": command_groups,
                 "apply": command_apply, "build-args": command_build_args}
