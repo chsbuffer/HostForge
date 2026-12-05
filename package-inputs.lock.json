@@ -44,7 +44,7 @@
       }
     },
     "ChsBuffer.SkiaSharp.Static": {
-      "3.119.4.2": {
+      "3.119.4.3": {
         "variant": "skia3",
         "inputs": {"version": "3.119.4", "skia-commit": "7dbfc07dd33181f84e0958afb7ee805c6c769f0b", "harfbuzz": "8.3.1.5"}
       },

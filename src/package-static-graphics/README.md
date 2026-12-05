@@ -11,7 +11,7 @@ Reference `ChsBuffer.SkiaSharp.Static`, `ChsBuffer.Angle.Static` and
 </PropertyGroup>
 <ItemGroup>
   <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-  <PackageReference Include="ChsBuffer.SkiaSharp.Static" Version="3.119.4.2" />
+  <PackageReference Include="ChsBuffer.SkiaSharp.Static" Version="3.119.4.3" />
   <PackageReference Include="ChsBuffer.Angle.Static" Version="2.1.27548.2" />
   <PackageReference Include="ChsBuffer.Avalonia.Native.Static" Version="12.2.1.1" />
 </ItemGroup>

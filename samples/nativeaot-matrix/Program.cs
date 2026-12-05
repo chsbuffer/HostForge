@@ -41,6 +41,13 @@ using (var buffer = new HarfBuzzSharp.Buffer())
     Console.WriteLine($"HarfBuzzShape=OK Glyphs={glyphs.Length} Advance={advance}");
 }
 
+// A JPEG frame of height 0: libjpeg reports the error with longjmp, which the executable must let through.
+byte[] emptyJpeg = [0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x00, 0x00, 0x01, 0x03,
+                    0x01, 0x11, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xFF, 0xD9];
+using (var jpeg = new SKMemoryStream(emptyJpeg))
+using (SKCodec? codec = SKCodec.Create(jpeg, out SKCodecResult result))
+    Console.WriteLine($"EmptyJpeg={result}");
+
 if (OperatingSystem.IsMacOS())
 {
     // Skia's CoreText font manager resolves AppKit font weights through dlsym.

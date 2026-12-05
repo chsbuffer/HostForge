@@ -2,8 +2,9 @@
 
 Tests package layout and dependencies (including license files that
 `THIRD-PARTY-NOTICES.txt` reproduces), AOT/RID activation, version protection,
-executable architecture, software pixels, HarfBuzz shaping and absence of dynamic
-graphics libraries. The publish-and-run matrix covers every `HostForgeTargetFrameworks`
+executable architecture, software pixels, HarfBuzz shaping, recovery from a JPEG
+decode error and absence of dynamic graphics libraries. On `win-x64`, one more publish
+enables Control Flow Guard and checks that the executable has no long-jump table. The publish-and-run matrix covers every `HostForgeTargetFrameworks`
 entry; `NativeAotMatrixTargetFramework` selects the TFM of
 `samples/nativeaot-matrix`. A self-contained non-AOT publish of the same sample checks
 that the dynamic libraries it loads report the versions of the managed packages. Build the native artifacts first; Windows also requires ANGLE.

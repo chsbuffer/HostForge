@@ -10,7 +10,7 @@ alongside Avalonia:
 </PropertyGroup>
 <ItemGroup>
   <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-  <PackageReference Include="ChsBuffer.SkiaSharp.Static" Version="3.119.4.2" />
+  <PackageReference Include="ChsBuffer.SkiaSharp.Static" Version="3.119.4.3" />
 </ItemGroup>
 ```
 
@@ -34,6 +34,9 @@ Both versions support `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`,
   With SkiaSharp 4, Avalonia 12 should request Vulkan API 1.3.
 - macOS: SkiaSharp 3.119.4 targets macOS 10.13 on x64 and 11.0 on arm64; SkiaSharp
   4.159.0 targets macOS 12.0.
+- Windows x64 with `ControlFlowGuard=Guard`: the executable links without the Control Flow
+  Guard long-jump table, which Clang miscomputes for the x64 archives; indirect calls stay
+  guarded.
 
 ANGLE on Windows and AvaloniaNative on macOS are separate packages:
 `ChsBuffer.Angle.Static` and `ChsBuffer.Avalonia.Native.Static`.
