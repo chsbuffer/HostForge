@@ -1535,7 +1535,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-avalonia-apphost-skia4
-          path: artifacts\packages\Release
+          # The Build package is shared with the Skia 3 family and comes from nuget-avalonia-apphost.
+          path: |
+            artifacts\packages\Release\*.nupkg
+            !artifacts\packages\Release\ChsBuffer.Avalonia.AppHost.Build.*.nupkg
           if-no-files-found: error
 
   publish-nuget:

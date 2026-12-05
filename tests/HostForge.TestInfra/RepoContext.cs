@@ -17,11 +17,15 @@ static class InitMsBuild {
 
 public static class RepoContext
 {
-    public const string AvaloniaAppHostBasePackageId = "ChsBuffer.Avalonia.AppHost";
-
     public static string RepoRoot { get; } = ReadRepoRoot();
 
+    /// <summary>The package ID of the Avalonia AppHost family of the selected SkiaSharp line.</summary>
+    public static string AvaloniaAppHostPackageId { get; } = ReadProperty("AvaloniaAppHostPackageId");
+
     public static string AvaloniaPackageVersion { get; } = ReadProperty("AvaloniaAppHostPackageVersion");
+
+    public static string AvaloniaBuildPackageIdentityVersion { get; } =
+        StripSemVerBuildMetadata(ReadProperty("AvaloniaAppHostBuildPackageVersion"));
 
     public static string TargetAvaloniaVersion { get; } = ReadProperty("TargetAvaloniaVersion");
 
@@ -104,7 +108,7 @@ public static class RepoContext
 
     public const string AvaloniaAppHostBuildPackageId = "ChsBuffer.Avalonia.AppHost.Build";
 
-    public static string GetAvaloniaRidPackageId(string rid) => $"{AvaloniaAppHostBasePackageId}.{rid}";
+    public static string GetAvaloniaRidPackageId(string rid) => $"{AvaloniaAppHostPackageId}.{rid}";
 
     private static string CreateTestPackagesRoot()
     {

@@ -11,10 +11,10 @@
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <NoBuild>true</NoBuild>
     <NoWarn>$(NoWarn);NU5128;NU5129</NoWarn>
-    <PackageId>ChsBuffer.Avalonia.AppHost.$(AvaloniaHostRid)</PackageId>
+    <PackageId>$(AvaloniaAppHostPackageId).$(AvaloniaHostRid)</PackageId>
     <Version>$(AvaloniaAppHostPackageVersion)</Version>
     <Authors>ChsBuffer</Authors>
-    <Description>Prelinked Avalonia apphost/singlefilehost templates for $(AvaloniaHostRid) ($(AvaloniaTemplateTfms.Replace(";", ", "))), with static native libraries.</Description>
+    <Description>Prelinked Avalonia apphost/singlefilehost templates for $(AvaloniaHostRid) ($(AvaloniaTemplateTfms.Replace(";", ", "))), with static native libraries (SkiaSharp $(SkiaSharpVersion)).</Description>
     <PackageTags>avalonia;apphost;single-file;host-template;$(AvaloniaHostRid)</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>

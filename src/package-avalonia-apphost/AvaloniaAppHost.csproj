@@ -10,10 +10,10 @@
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <NoBuild>true</NoBuild>
     <NoWarn>$(NoWarn);NU5128;NU5129</NoWarn>
-    <PackageId>ChsBuffer.Avalonia.AppHost</PackageId>
+    <PackageId>$(AvaloniaAppHostPackageId)</PackageId>
     <Version>$(AvaloniaAppHostPackageVersion)</Version>
     <Authors>ChsBuffer</Authors>
-    <Description>Prelinked Avalonia apphost/singlefilehost template package for .NET 10 and .NET 11 on Windows, Linux and Alpine Linux, with static ANGLE, SkiaSharp, and HarfBuzz native libraries.</Description>
+    <Description>Prelinked Avalonia apphost/singlefilehost template package for .NET 10 and .NET 11 on Windows, Linux and Alpine Linux, with static ANGLE, SkiaSharp $(SkiaSharpVersion) and HarfBuzzSharp $(HarfBuzzVersion) native libraries.</Description>
     <PackageTags>avalonia;apphost;single-file;host-template;angle;skia;harfbuzz</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
@@ -31,11 +31,11 @@
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
 
   <ItemGroup>
-    <PackageReference Include="ChsBuffer.Avalonia.AppHost.win-x64" Version="$(AvaloniaAppHostPackageVersion)" />
-    <PackageReference Include="ChsBuffer.Avalonia.AppHost.win-arm64" Version="$(AvaloniaAppHostPackageVersion)" />
-    <PackageReference Include="ChsBuffer.Avalonia.AppHost.linux-x64" Version="$(AvaloniaAppHostPackageVersion)" />
-    <PackageReference Include="ChsBuffer.Avalonia.AppHost.linux-musl-x64" Version="$(AvaloniaAppHostPackageVersion)" />
-    <PackageReference Include="ChsBuffer.Avalonia.AppHost.linux-musl-arm64" Version="$(AvaloniaAppHostPackageVersion)" />
+    <PackageReference Include="$(AvaloniaAppHostPackageId).win-x64" Version="$(AvaloniaAppHostPackageVersion)" />
+    <PackageReference Include="$(AvaloniaAppHostPackageId).win-arm64" Version="$(AvaloniaAppHostPackageVersion)" />
+    <PackageReference Include="$(AvaloniaAppHostPackageId).linux-x64" Version="$(AvaloniaAppHostPackageVersion)" />
+    <PackageReference Include="$(AvaloniaAppHostPackageId).linux-musl-x64" Version="$(AvaloniaAppHostPackageVersion)" />
+    <PackageReference Include="$(AvaloniaAppHostPackageId).linux-musl-arm64" Version="$(AvaloniaAppHostPackageVersion)" />
   </ItemGroup>
 
   <ItemGroup>

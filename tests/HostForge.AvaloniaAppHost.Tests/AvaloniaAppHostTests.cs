@@ -113,7 +113,7 @@ public class AvaloniaAppHostTests
                 ?? throw new InvalidOperationException($"{packageId} has no net10.0 dependency group: {string.Join(", ", groups.Select(element => (string?)element.Attribute("targetFramework")))}");
             var expected = new Dictionary<string, string>
             {
-                [RepoContext.AvaloniaAppHostBuildPackageId] = RepoContext.AvaloniaPackageIdentityVersion,
+                [RepoContext.AvaloniaAppHostBuildPackageId] = RepoContext.AvaloniaBuildPackageIdentityVersion,
                 ["SkiaSharp"] = RepoContext.SkiaSharpVersion,
                 ["HarfBuzzSharp"] = RepoContext.HarfBuzzVersion
             };

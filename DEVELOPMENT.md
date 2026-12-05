@@ -64,7 +64,7 @@ HostLibs 从 [VMR](https://github.com/dotnet/dotnet) 发布标签中的 `src/run
 
 1. 在 `versions.json` 中加入该运行时的标签、commit 与 `containers`。
 2. 在 `Directory.Build.props` 中把 TFM 加入 `HostForgeTargetFrameworks`，并加入对应的 `HostLibsNet<N>Version` 与 `HostLibsVersion` 条件。
-3. 递增 `_Major`，然后运行 `task upstream-lock`。
+3. 递增 `_AppHostPatch` 与 `_AppHostSkia4Patch`，然后运行 `task upstream-lock`。
 
 recipe 只稀疏检出 VMR 的 `src/runtime`，并关闭构建期依赖的 NuGet 审计：上游固定版本的构建任务依赖在发布后可能出现新公告，但不会进入宿主二进制。
 
@@ -389,7 +389,7 @@ flowchart LR
     end
 
     PA["pack-avalonia-apphost<br/>5 RIDs + Build + meta"]
-    PA4["pack-avalonia-apphost-skia4<br/>5 RIDs + Build + meta / skia4 suffix"]
+    PA4["pack-avalonia-apphost-skia4<br/>5 RIDs + meta / Skia4 IDs"]
     PUB["publish-nuget<br/>OIDC / nuget.org"]
     NMP --> PUB
     NLCT --> PUB
@@ -446,11 +446,11 @@ flowchart LR
 | `test-avalonia-apphost-linux-musl` | Linux x64 / ARM64 上的原生 Alpine 容器 | Alpine 模板的发布、运行与单文件 |
 | `test-avalonia-apphost-skia4-linux-musl` | 同上 | SkiaSharp 4 的 Alpine 模板测试及版本匹配 |
 | `pack-avalonia-apphost` | Windows | 5 个 RID 包 + Build 包 + 元包（ChsBuffer.Avalonia.AppHost） |
-| `pack-avalonia-apphost-skia4` | Windows | SkiaSharp 4 的 5 个 RID 包 + Build 包 + 元包；版本追加 `skia4` |
+| `pack-avalonia-apphost-skia4` | Windows | `ChsBuffer.Avalonia.AppHost.Skia4` 的 5 个 RID 包 + 元包；共用的 Build 包取自 `pack-avalonia-apphost` |
 | `publish-nuget` | Linux | 测试成功后，通过 Trusted Publishing 发布 native 和两条 Avalonia AppHost 版本线的 NuGet 包 |
 | `cleanup-all` | Linux | 测试和发布成功后删除已打包的中间工件；PR 中在测试成功后删除，fork 的 PR 除外 |
 
-AppHost 的 link、pack 与平台集成测试从 `plan-all.outputs.versions` 选择 Skia 版本，Linux HostLibs 的 RID 来自 `plan-all.outputs.hostlibs-linux-targets`，Alpine job 的 RID 与 runner 来自 `plan-all.outputs.linux-musl-targets`。官方构建容器的镜像由 [`upstream-container`](.github/actions/upstream-container/action.yml) 从 `versions.json` 读取。Skia 4 使用独立 job 与 `avalonia-host-skia4-*` / `nuget-avalonia-apphost-skia4` 工件，链接产物路径保持 `artifacts/avalonia-host/<版本>/<TFM>/<RID>`。设置 `_Preview=beta` 时，Skia 4 包版本为 `12.0.<_Major>-beta.skia4`；留空时为 `12.0.<_Major>-skia4`。本地把 `SKIASHARP_VERSION` 设为 Skia 4 版本，依次 link、test、pack，详见 [Avalonia AppHost 打包说明](src/package-avalonia-apphost/DEVELOPMENT.md)。
+AppHost 的 link、pack 与平台集成测试从 `plan-all.outputs.versions` 选择 Skia 版本，Linux HostLibs 的 RID 来自 `plan-all.outputs.hostlibs-linux-targets`，Alpine job 的 RID 与 runner 来自 `plan-all.outputs.linux-musl-targets`。官方构建容器的镜像由 [`upstream-container`](.github/actions/upstream-container/action.yml) 从 `versions.json` 读取。Skia 4 使用独立 job 与 `avalonia-host-skia4-*` / `nuget-avalonia-apphost-skia4` 工件，链接产物路径保持 `artifacts/avalonia-host/<版本>/<TFM>/<RID>`。Skia 4 的包是独立的包族 `ChsBuffer.Avalonia.AppHost.Skia4`，版本为 `12.0.<_AppHostSkia4Patch>`。本地把 `SKIASHARP_VERSION` 设为 Skia 4 版本，依次 link、test、pack，详见 [Avalonia AppHost 打包说明](src/package-avalonia-apphost/DEVELOPMENT.md)。
 
 NativeAOT 发布测试按阶段分工，两处都覆盖全部 TFM：RID 包在构建它的 job（`build-skia-*`、`test-skia-*`）里由 RID 消费者验证；`test-all` 设置 `HOSTFORGE_TEST_META=true`，只验证三元包消费者，元包恢复的是同一批 RID 包。AppHost 链接时，同一 RID 的各 TFM 并行链接。
 
@@ -521,9 +521,9 @@ native RID 包及聚合包统一使用上游版本的前三段加第四段修复
 
 | 组 | 内容 |
 | --- | --- |
-| `inputs` | .NET 运行时补丁版、Avalonia 补丁版、SkiaSharp 同里程碑补丁版、固定 ANGLE 分支上的新提交 |
+| `inputs` | .NET 运行时补丁版、Avalonia 补丁版、固定 ANGLE 分支上的新提交 |
 | `avalonia-minor` | 同主版本的新 Avalonia minor（它声明的 SkiaSharp、HarfBuzzSharp、ANGLE 版本不变时） |
-| `skiasharp-<major>` | 同主版本的新 SkiaSharp 里程碑，每条版本线一组 |
+| `skiasharp-<major>` | 同主版本最新的 SkiaSharp 版本（补丁版或新里程碑），每条版本线一组；只维护最新版，不提议更旧的补丁版 |
 | `tools` | Task、uv、conan、ninja、TUnit、Microsoft.Build.Locator |
 | `llvm` | [`install-llvm`](.github/actions/install-llvm/action.yml) 的 LLVM 版本（新版本仍提供该 action 使用的安装包时） |
 
@@ -577,13 +577,14 @@ SkiaSharp 的 recipe 按 mono/SkiaSharp 对应标签的构建文件（各平台 
 
 | 包族 | 上游输入 | 输入变化时递增 |
 | --- | --- | --- |
-| `ChsBuffer.Avalonia.AppHost`（每条 SkiaSharp 线） | 各 TFM 的运行时与 VMR 标签/commit、SkiaSharp 与 skia commit、HarfBuzzSharp、ANGLE | `Directory.Build.props` 的 `_Major` |
+| `ChsBuffer.Avalonia.AppHost`（SkiaSharp 3） | 各 TFM 的运行时与 VMR 标签/commit、SkiaSharp 与 skia commit、HarfBuzzSharp、ANGLE | `Directory.Build.props` 的 `_AppHostPatch` |
+| `ChsBuffer.Avalonia.AppHost.Skia4`（SkiaSharp 4） | 同上，另加它的 RID 包所依赖的 Build 包版本 | `Directory.Build.props` 的 `_AppHostSkia4Patch` |
 | `ChsBuffer.AppHost.Static`（每个 TFM） | 运行时与 VMR 标签/commit | `AppHostStatic.csproj` 中 `<Version>` 的 `-alpha.N` |
 | `ChsBuffer.SkiaSharp.Static`（每条 SkiaSharp 线） | skia commit、HarfBuzzSharp | 对应 `SkiaSharpPackageVersion` 的修订号 |
 | `ChsBuffer.Angle.Static` | `AngleVersion`、分支、commit | `AnglePackageVersion` 的修订号 |
 | `ChsBuffer.Avalonia.Native.Static` | Avalonia 源码归档（URL、SHA-256、commit） | `AvaloniaNativePackageVersion` 的修订号 |
 
-Avalonia 版本不是 AppHost 的输入。版本公式本身已随输入变化时（例如运行时版本变化使 `AppHostStatic` 的版本前缀变化），无需另外递增。
+Avalonia 版本不是 AppHost 的输入。Build 包随 `ChsBuffer.Avalonia.AppHost` 的版本发布，它的新版本也使 `ChsBuffer.Avalonia.AppHost.Skia4` 递增版本，Skia 4 的 RID 包由此依赖新的 Build 包；`upstream-apply` 自动递增两者。版本公式本身已随输入变化时（例如运行时版本变化使 `AppHostStatic` 的版本前缀变化），无需另外递增。
 
 | 命令 | 作用 |
 | --- | --- |

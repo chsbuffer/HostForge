@@ -289,12 +289,11 @@ tasks:
         -v:{{.VERBOSITY}}
 
   pack-avalonia-build:
-    desc: Pack the Avalonia AppHost Build package
+    desc: Pack the Avalonia AppHost Build package, shared by both SkiaSharp lines
     cmds:
       - >-
         dotnet pack src/package-avalonia-apphost/AvaloniaAppHost.Build.csproj
         -c Release
-        {{if .SKIASHARP_VERSION}}-p:SkiaSharpVersion={{.SKIASHARP_VERSION}}{{end}}
         -v:{{.VERBOSITY}}
 
   pack-avalonia-meta:
@@ -320,7 +319,6 @@ tasks:
       - task: pack-avalonia-rid
         vars: {RID: linux-musl-arm64, SKIASHARP_VERSION: '{{.SKIASHARP_VERSION}}'}
       - task: pack-avalonia-build
-        vars: {SKIASHARP_VERSION: '{{.SKIASHARP_VERSION}}'}
       - task: pack-avalonia-meta
         vars: {SKIASHARP_VERSION: '{{.SKIASHARP_VERSION}}'}
 

@@ -87,33 +87,39 @@ application assembly keeps the default loading under `dotnet`, test hosts and th
 
 Each RID package also depends on SkiaSharp and HarfBuzzSharp at the linked versions. The managed packages depend on their Windows and macOS native assets but not on the Linux ones, which otherwise stay at the older versions Avalonia.Skia depends on, so the Linux RID packages add `SkiaSharp.NativeAssets.Linux` and `HarfBuzzSharp.NativeAssets.Linux` at the same versions. Builds without an active template, and the Avalonia designer, load these dynamic libraries.
 
-## SkiaSharp variants and package versions
+## SkiaSharp lines and package families
 
 `SKIASHARP_VERSION` selects the native libraries and managed package dependencies
 for link, pack and test commands. When omitted, `SkiaSharpVersion` in `Directory.Build.props`
 (the Skia 3 version) applies; set it to the Skia 4 version from
 `native/skiasharp/versions.json` for Skia 4.
-Package IDs are shared, and the Skia 4 variant adds `skia4` to the prerelease part
-of every RID, Build and meta-package version (`<major>` is `_Major` in `Directory.Build.props`):
 
-| `_Preview` | SkiaSharp 3 | SkiaSharp 4 |
+Each SkiaSharp line is a package family of its own, with its own patch number in
+`Directory.Build.props`:
+
+| SkiaSharp | RID and meta-packages | Version |
 |---|---|---|
-| empty | `12.0.<major>` | `12.0.<major>-skia4` |
-| `beta` | `12.0.<major>-beta` | `12.0.<major>-beta.skia4` |
+| 3 (the version Avalonia 12 depends on) | `ChsBuffer.Avalonia.AppHost[.<rid>]` | `12.0.<_AppHostPatch>` |
+| 4 (the newest release) | `ChsBuffer.Avalonia.AppHost.Skia4[.<rid>]` | `12.0.<_AppHostSkia4Patch>` |
 
-Increment `_Major` whenever the AppHost inputs (.NET runtimes, SkiaSharp, ANGLE) change;
-the package lock test fails otherwise. Upstream pull requests and `task upstream-apply`
-increment it automatically. See the upstream tracking section of the root
+A change of the Skia 4 line publishes only the Skia 4 family. Both families' RID packages depend on the
+one `ChsBuffer.Avalonia.AppHost.Build` package, versioned with the Skia 3 family; a new Build version is an
+input of the Skia 4 family, so it gets a new version as well. The `skiasharp-4` upstream group moves the
+Skia 4 line straight to the newest SkiaSharp 4 release.
+
+Increment the patch number of a family whenever its inputs (.NET runtimes, SkiaSharp, ANGLE, and for Skia 4
+the Build package version) change; the package lock test fails otherwise. Upstream pull requests and
+`task upstream-apply` increment them automatically. See the upstream tracking section of the root
 [DEVELOPMENT.md](../../DEVELOPMENT.md#上游跟踪与版本守卫).
 
 Set `_Preview` in `Directory.Build.props`, pass `-p:_Preview=beta` directly to
-MSBuild, or set the `_Preview` environment variable before running Task commands.
-The `skia4` suffix is added automatically; keep `_Preview` as the desired base label.
+MSBuild, or set the `_Preview` environment variable before running Task commands;
+every Avalonia AppHost package version then ends in `-beta`.
 
 Linked templates keep the same `artifacts/avalonia-host/<version>/<tfm>/<rid>/` paths.
-For local builds, link and pack one Skia variant before linking the other variant.
+For local builds, link and pack one Skia line before linking the other line.
 CI uses separate jobs and `avalonia-host-skia4-windows` / `avalonia-host-skia4-linux` /
-`avalonia-host-skia4-linux-musl-<arch>` artifacts, then uploads the seven Skia 4 packages
+`avalonia-host-skia4-linux-musl-<arch>` artifacts, then uploads the six Skia 4 packages
 as `nuget-avalonia-apphost-skia4`.
 
 ## Windows templates

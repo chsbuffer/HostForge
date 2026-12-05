@@ -6,9 +6,11 @@ inputs change while its version stays the same is silently not published. The lo
 declared inputs; the locks committed on main before it hold the earlier versions. compute() returns one record
 per variant:
 
-- ChsBuffer.Avalonia.AppHost (RID, Build and meta packages), one record per SkiaSharp line:
-  the runtime and VMR source of each target framework, the SkiaSharp line with its skia commit and
-  HarfBuzzSharp version, and ANGLE (linked into the Windows templates).
+- ChsBuffer.Avalonia.AppHost (RID, Build and meta packages) for the SkiaSharp 3 line and
+  ChsBuffer.Avalonia.AppHost.Skia4 (RID and meta packages) for the SkiaSharp 4 line, one family per line with
+  the line as its variant: the runtime and VMR source of each target framework, the SkiaSharp line with its skia
+  commit and HarfBuzzSharp version, and ANGLE (linked into the Windows templates). The Skia4 RID packages depend
+  on the Build package of ChsBuffer.Avalonia.AppHost, so its version is an input of ChsBuffer.Avalonia.AppHost.Skia4.
 - ChsBuffer.AppHost.Static, one record per target framework: runtime and VMR source.
 - ChsBuffer.SkiaSharp.Static, one record per SkiaSharp line: skia commit and HarfBuzzSharp version.
 - ChsBuffer.Angle.Static: AngleVersion, branch and commit.
@@ -38,6 +40,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = "package-inputs.lock.json"
 PROPS = "Directory.Build.props"
+APPHOST = "ChsBuffer.Avalonia.AppHost"
+# The patch number in Directory.Build.props of each Avalonia AppHost family.
+APPHOST_PATCHES = {APPHOST: "_AppHostPatch", "ChsBuffer.Avalonia.AppHost.Skia4": "_AppHostSkia4Patch"}
 APPHOST_STATIC = "src/package-apphost-static/AppHostStatic.csproj"
 
 # Files read by compute(); apply stages copies of them.
@@ -230,16 +235,25 @@ def compute(root=ROOT):
     apphost, skiasharp = {}, {}
     for line in pinned["skiasharp-versions"]:
         variant = _skia_variant(line)
-        if variant in apphost:
+        if variant in skiasharp:
             raise ValueError(f"native/skiasharp/versions.json: two SkiaSharp versions share {variant}")
         values = evaluate(props, {"SkiaSharpVersion": line})
         source = pinned["skiasharp-sources"][line]
         skia = {"version": line, "skia-commit": source["skia-commit"], "harfbuzz": source["harfbuzz"]}
-        apphost[variant] = {
+        family = _required(values, "AvaloniaAppHostPackageId", PROPS)
+        if family not in APPHOST_PATCHES:
+            raise ValueError(f"{PROPS}: AvaloniaAppHostPackageId {family} of SkiaSharp {line} has no patch number in "
+                             "scripts/package_inputs.py")
+        if family in apphost:
+            raise ValueError(f"{PROPS}: two SkiaSharp lines share the package family {family}")
+        inputs = {"runtimes": runtimes, "skiasharp": skia, "angle": angle}
+        if family != APPHOST:
+            inputs["build"] = _required(values, "AvaloniaAppHostBuildPackageVersion", PROPS)
+        apphost[family] = {variant: {
             "version": _required(values, "AvaloniaAppHostPackageVersion", PROPS),
-            "bump": "increment <_Major> in Directory.Build.props",
-            "inputs": {"runtimes": runtimes, "skiasharp": skia, "angle": angle},
-        }
+            "bump": f"increment <{APPHOST_PATCHES[family]}> in {PROPS}",
+            "inputs": inputs,
+        }}
         skiasharp[variant] = {
             "version": _required(values, "SkiaSharpPackageVersion", PROPS),
             "bump": f"increment the revision of <SkiaSharpPackageVersion> for SkiaSharp {line.split('.', 1)[0]}.x "
@@ -263,7 +277,7 @@ def compute(root=ROOT):
     avalonia = pinned["avalonia-native"]
     avalonia_source = pinned["avalonia-sources"][avalonia]
     return {
-        "ChsBuffer.Avalonia.AppHost": apphost,
+        **apphost,
         "ChsBuffer.AppHost.Static": apphost_static,
         "ChsBuffer.SkiaSharp.Static": skiasharp,
         "ChsBuffer.Angle.Static": {"default": {
@@ -292,7 +306,7 @@ COMMENT = [
     "upload of a version and CI pushes with --skip-duplicate, so changed inputs need a new version. CI compares",
     "each entry, and the versions before it, with the locks committed on main.",
 ]
-FAMILIES = ("ChsBuffer.Avalonia.AppHost", "ChsBuffer.AppHost.Static", "ChsBuffer.SkiaSharp.Static",
+FAMILIES = (*APPHOST_PATCHES, "ChsBuffer.AppHost.Static", "ChsBuffer.SkiaSharp.Static",
             "ChsBuffer.Angle.Static", "ChsBuffer.Avalonia.Native.Static")
 
 
