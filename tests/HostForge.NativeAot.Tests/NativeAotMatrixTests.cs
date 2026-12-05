@@ -36,12 +36,13 @@ public class NativeAotMatrixTests
     // Control Flow Guard adds a long-jump table, whose Clang-built Skia entries Windows would reject.
     [Test]
     [NotInParallel("nativeaot-publish")]
-    public async Task WinX64ControlFlowGuard_RunsWithoutLongJumpTable()
+    [MethodDataSource(typeof(RepoContext), nameof(RepoContext.TargetFrameworkCases))]
+    public async Task WinX64ControlFlowGuard_RunsWithoutLongJumpTable(string targetFramework)
     {
         if (Rid != "win-x64")
             Skip.Test("Control Flow Guard with the x64 Skia applies to win-x64 only.");
 
-        string executable = await PublishAndRunAsync(RepoContext.TargetFrameworks[^1], TestMeta, controlFlowGuard: true);
+        string executable = await PublishAndRunAsync(targetFramework, TestMeta, controlFlowGuard: true);
         PeGuardFlags.AssertSet(executable, PeGuardFlags.CfInstrumented, "Control Flow Guard");
         PeGuardFlags.AssertClear(executable, PeGuardFlags.CfLongJumpTablePresent, "a long-jump table");
     }
