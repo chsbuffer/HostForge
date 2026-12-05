@@ -10,7 +10,7 @@ to restore only one architecture.
   <PublishAot>true</PublishAot>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="ChsBuffer.Angle.Static" Version="2.1.27548.2" />
+  <PackageReference Include="ChsBuffer.Angle.Static" Version="2.1.27548.3" />
 </ItemGroup>
 ```
 

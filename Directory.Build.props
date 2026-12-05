@@ -28,7 +28,7 @@
   <PropertyGroup>
     <SkiaSharpPackageVersion Condition="$(SkiaSharpVersion.StartsWith('3.'))">$(SkiaSharpVersion).3</SkiaSharpPackageVersion>
     <SkiaSharpPackageVersion Condition="$(SkiaSharpVersion.StartsWith('4.'))">$(SkiaSharpVersion).1</SkiaSharpPackageVersion>
-    <AnglePackageVersion>$([System.Version]::Parse('$(AngleVersion)').ToString(3)).2</AnglePackageVersion>
+    <AnglePackageVersion>$([System.Version]::Parse('$(AngleVersion)').ToString(3)).3</AnglePackageVersion>
     <AvaloniaNativePackageVersion>$(AvaloniaNativeVersion).1</AvaloniaNativePackageVersion>
   </PropertyGroup>
 

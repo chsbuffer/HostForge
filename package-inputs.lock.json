@@ -54,7 +54,7 @@
       }
     },
     "ChsBuffer.Angle.Static": {
-      "2.1.27548.2": {
+      "2.1.27548.3": {
         "variant": "default",
         "inputs": {"version": "2.1.27548.20260419", "branch": "chromium/7802", "commit": "1ffb4e6262b07c3891f2b5fefb7bd81a37f92833"}
       }
