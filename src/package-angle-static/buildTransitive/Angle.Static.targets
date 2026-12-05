@@ -1,4 +1,18 @@
 <Project>
   <Import Project="$(MSBuildThisFileDirectory)../build/HostForge.StaticGraphics.targets"
           Condition="'$(HostForgeStaticGraphicsImported)' != 'true'" />
+
+  <!--
+    With Control Flow Guard and CET on x64, NativeAOT links with /guard:ehcont. ANGLE has no C++ exception handling,
+    and for its structured exception handlers link.exe generates the EH continuation metadata itself, warning with
+    LNK4291 for each module, which TreatWarningsAsErrors turns into errors. It lives here rather than in
+    HostForge.StaticGraphics.targets, which another static graphics package of an earlier version may have imported
+    first.
+  -->
+  <Target Name="HostForgeAngleIgnoreGeneratedEHContMetadata" AfterTargets="SetupOSSpecificProps"
+          Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64' and '$(ControlFlowGuard)' == 'Guard' and '$(CETCompat)' != 'false' and '@(HostForgeStaticPackage->WithMetadataValue('Component', 'Angle')->WithMetadataValue('Rid', 'win-x64'))' != ''">
+    <ItemGroup>
+      <LinkerArg Include="/IGNORE:4291" />
+    </ItemGroup>
+  </Target>
 </Project>

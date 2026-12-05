@@ -1,12 +1,12 @@
 <Project>
 
   <PropertyGroup>
-    <AvaloniaVersion>12.2.0</AvaloniaVersion>
+    <AvaloniaVersion>12.2.1</AvaloniaVersion>
     <AngleVersion>2.1.27548.20260419</AngleVersion>
     <SkiaSharpVersion Condition="'$(SkiaSharpVersion)' == ''">3.119.4</SkiaSharpVersion>
     <HarfBuzzVersion Condition="'$(HarfBuzzVersion)' == '' and '$(SkiaSharpVersion)' == '3.119.4'">8.3.1.5</HarfBuzzVersion>
-    <HarfBuzzVersion Condition="'$(HarfBuzzVersion)' == '' and '$(SkiaSharpVersion)' == '4.157.0'">14.4.0.200</HarfBuzzVersion>
-    <AvaloniaNativeVersion Condition="'$(AvaloniaNativeVersion)' == ''">12.2.0</AvaloniaNativeVersion>
+    <HarfBuzzVersion Condition="'$(HarfBuzzVersion)' == '' and '$(SkiaSharpVersion)' == '4.159.0'">15.0.0.100</HarfBuzzVersion>
+    <AvaloniaNativeVersion Condition="'$(AvaloniaNativeVersion)' == ''">12.2.1</AvaloniaNativeVersion>
   </PropertyGroup>
 
   <!--
@@ -26,23 +26,28 @@
 
   <!-- Increment only the affected native version line when publishing a fix. -->
   <PropertyGroup>
-    <SkiaSharpPackageVersion Condition="$(SkiaSharpVersion.StartsWith('3.'))">$(SkiaSharpVersion).2</SkiaSharpPackageVersion>
-    <SkiaSharpPackageVersion Condition="$(SkiaSharpVersion.StartsWith('4.'))">$(SkiaSharpVersion).3</SkiaSharpPackageVersion>
-    <AnglePackageVersion>$([System.Version]::Parse('$(AngleVersion)').ToString(3)).2</AnglePackageVersion>
+    <SkiaSharpPackageVersion Condition="$(SkiaSharpVersion.StartsWith('3.'))">$(SkiaSharpVersion).3</SkiaSharpPackageVersion>
+    <SkiaSharpPackageVersion Condition="$(SkiaSharpVersion.StartsWith('4.'))">$(SkiaSharpVersion).1</SkiaSharpPackageVersion>
+    <AnglePackageVersion>$([System.Version]::Parse('$(AngleVersion)').ToString(3)).3</AnglePackageVersion>
     <AvaloniaNativePackageVersion>$(AvaloniaNativeVersion).1</AvaloniaNativePackageVersion>
   </PropertyGroup>
 
+  <!--
+    The Avalonia AppHost packages form one family per SkiaSharp line, each with its own patch number. The RID packages
+    of both families depend on the one Build package, which is versioned with the SkiaSharp 3 family.
+  -->
   <PropertyGroup>
     <TargetAvaloniaVersion>12.0</TargetAvaloniaVersion>
-    <_Major>7</_Major>
+    <_AppHostPatch>8</_AppHostPatch>
+    <_AppHostSkia4Patch>8</_AppHostSkia4Patch>
     <_Preview Condition="'$(_Preview)' == ''"></_Preview>
+    <_AppHostPreviewSuffix Condition="'$(_Preview)' != ''">-$(_Preview)</_AppHostPreviewSuffix>
 
-    <_AvaloniaAppHostPreview>$(_Preview)</_AvaloniaAppHostPreview>
-    <_AvaloniaAppHostPreview Condition="$(SkiaSharpVersion.StartsWith('4.')) and '$(_Preview)' == ''">skia4</_AvaloniaAppHostPreview>
-    <_AvaloniaAppHostPreview Condition="$(SkiaSharpVersion.StartsWith('4.')) and '$(_Preview)' != ''">$(_Preview).skia4</_AvaloniaAppHostPreview>
-
-    <AvaloniaAppHostPackageVersion>$(TargetAvaloniaVersion).$(_Major)</AvaloniaAppHostPackageVersion>
-    <AvaloniaAppHostPackageVersion Condition="'$(_AvaloniaAppHostPreview)' != ''">$(AvaloniaAppHostPackageVersion)-$(_AvaloniaAppHostPreview)</AvaloniaAppHostPackageVersion>
+    <AvaloniaAppHostBuildPackageVersion>$(TargetAvaloniaVersion).$(_AppHostPatch)$(_AppHostPreviewSuffix)</AvaloniaAppHostBuildPackageVersion>
+    <AvaloniaAppHostPackageId>ChsBuffer.Avalonia.AppHost</AvaloniaAppHostPackageId>
+    <AvaloniaAppHostPackageVersion>$(AvaloniaAppHostBuildPackageVersion)</AvaloniaAppHostPackageVersion>
+    <AvaloniaAppHostPackageId Condition="$(SkiaSharpVersion.StartsWith('4.'))">ChsBuffer.Avalonia.AppHost.Skia4</AvaloniaAppHostPackageId>
+    <AvaloniaAppHostPackageVersion Condition="$(SkiaSharpVersion.StartsWith('4.'))">$(TargetAvaloniaVersion).$(_AppHostSkia4Patch)$(_AppHostPreviewSuffix)</AvaloniaAppHostPackageVersion>
   </PropertyGroup>
 
   <PropertyGroup>

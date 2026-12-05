@@ -11,7 +11,9 @@ Pass the version with `--version`; Task's `SKIASHARP_VERSION` defaults to
 
 The GN arguments and project settings follow the build files of the mono/SkiaSharp tag.
 [`upstream-build.json`](upstream-build.json) records, for each version in `versions.json`, the git blob
-SHAs of the upstream build files the recipe was checked against. The SkiaSharp 4 Windows
+SHAs of the upstream build files the recipe was checked against, including the Linux cross-compile
+script and the Dockerfiles of the images that supply upstream's Linux compiler and sysroot, so a
+toolchain change upstream also needs a review here. The SkiaSharp 4 Windows
 build compiles two of them, the HarfBuzzSharp project and its `harfbuzz-subset-msvc.cc`:
 the recipe downloads them at the tag commit and fails when their blob SHAs differ from
 the record.

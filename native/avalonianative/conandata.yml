@@ -1,17 +1,5 @@
 sources:
-  "12.1.3":
-    url: "https://codeload.github.com/AvaloniaUI/Avalonia/tar.gz/8eeda4f6f546165b3f72e63c9f42247abb306905"
-    sha256: "9109d00f8cfb7d38962d66ff1eb55fce8b144162111239f8f4f5d57dd91d6fcb"
-    commit: "8eeda4f6f546165b3f72e63c9f42247abb306905"
-  "12.1.4":
-    url: "https://codeload.github.com/AvaloniaUI/Avalonia/tar.gz/2d79ba55fae1b1e71c69f93a668080c9029e6a31"
-    sha256: "9e9ee6ee270bfdc02fbc34296da51ee6242325156d2b67cbed92d2ccbc2e2029"
-    commit: "2d79ba55fae1b1e71c69f93a668080c9029e6a31"
-  "12.1.6":
-    url: "https://codeload.github.com/AvaloniaUI/Avalonia/tar.gz/cf8e564674700348947e93ab19105f27afe859a9"
-    sha256: "7df88dd44b1abdcb825e1b044ed28ca021f0379ad468dda07b6cba7b259ebdfc"
-    commit: "cf8e564674700348947e93ab19105f27afe859a9"
-  "12.2.0":
-    url: "https://codeload.github.com/AvaloniaUI/Avalonia/tar.gz/5d9e6d1b0e87337f74f233bead580db186412357"
-    sha256: "d94c6de1e0feb292fe53a48e58982a3c638d44b2a29dad938a98587efe51294c"
-    commit: "5d9e6d1b0e87337f74f233bead580db186412357"
+  "12.2.1":
+    url: "https://codeload.github.com/AvaloniaUI/Avalonia/tar.gz/f82550b9cd828c89a362de308cf57e433b6f147f"
+    sha256: "ab06f3423507476ff002dd58fb69ec37f2d58f3f1f0b5a751ef4ba2d3944df4e"
+    commit: "f82550b9cd828c89a362de308cf57e433b6f147f"

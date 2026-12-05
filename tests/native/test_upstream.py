@@ -206,7 +206,7 @@ TOOL_FILES = list(dict.fromkeys([tool.path for tool in upstream.TOOLS] + [upstre
 
 
 def fake_upstream(root, dotnet=False, security=True, mismatched_vmr=False, avalonia=False, avalonia_skia=None,
-                  skiasharp=False, vulnerable=False, angle_head=None, eol=(), angle_depot_tools=None,
+                  skiasharp=False, vulnerable=False, vulnerable_skiasharp=None, angle_head=None, eol=(), angle_depot_tools=None,
                   avalonia_minor=False, avalonia_major=False, skiasharp_milestone=False, tools=False, llvm=None,
                   skiasharp_build=None):
     """A FakeClient whose releases are the repository's pins plus the requested newer releases."""
@@ -308,6 +308,9 @@ def fake_upstream(root, dotnet=False, security=True, mismatched_vmr=False, avalo
     base = {"skiasharp": [{"url": "https://example.invalid/old", "severity": 2, "versions": "(, 1.0.0)"}]}
     if vulnerable:
         base["avalonia"] = [{"url": "https://example.invalid/advisory", "severity": 3, "versions": f"[{current}]"}]
+    if vulnerable_skiasharp:
+        base["skiasharp"].append({"url": "https://example.invalid/skia", "severity": 2,
+                                  "versions": f"[{vulnerable_skiasharp}]"})
     client.add_json(upstream.NUGET_VULNERABILITIES, [{"@name": "base", "@id": "https://example.invalid/base.json"},
                                                      {"@name": "update", "@id": "https://example.invalid/update.json"}])
     client.add_json("https://example.invalid/base.json", base)
@@ -384,6 +387,11 @@ class UpstreamTestCase(unittest.TestCase):
         return {path.relative_to(self.root).as_posix(): path.read_bytes()
                 for path in self.root.rglob("*") if path.is_file()}
 
+    def patches(self):
+        """{Avalonia AppHost family: patch number}."""
+        values = self.props()
+        return {family: int(values[name]) for family, name in package_inputs.APPHOST_PATCHES.items()}
+
     def props(self):
         return package_inputs.evaluate([self.root / package_inputs.PROPS])
 
@@ -426,7 +434,7 @@ class CheckTests(UpstreamTestCase):
 
 class ApplyTests(UpstreamTestCase):
     def test_dotnet_patch_updates(self):
-        major = int(self.props()["_Major"])
+        patches = self.patches()
         code, stdout, stderr = self.run_main(fake_upstream(self.root, dotnet=True), "apply", "--dotnet")
         self.assertEqual(0, code, stderr)
         pinned = repo_versions.load(self.root)
@@ -436,7 +444,8 @@ class ApplyTests(UpstreamTestCase):
             self.assertEqual(new, pinned["runtimes"][framework])
             self.assertEqual({"tag": f"v{sdk}", "commit": fake_commit(sdk), "containers": CONTAINERS},
                              pinned["hostlibs-sources"][new])
-        self.assertEqual(major + 1, int(self.props()["_Major"]), "one increment per run")
+        self.assertEqual({family: patch + 1 for family, patch in patches.items()}, self.patches(),
+                         "one increment per run")
         self.assertIn("CVE-2099-", stdout)
         self.assert_consistent()
 
@@ -475,7 +484,7 @@ class ApplyTests(UpstreamTestCase):
         props.write_text(re.sub(r"(<AvaloniaNativePackageVersion>\$\(AvaloniaNativeVersion\)\.)\d+",
                                 r"\g<1>2", props.read_text(encoding="utf-8")), encoding="utf-8")
         self.relock()
-        major = self.props()["_Major"]
+        patches = self.patches()
         old = self.pinned["avalonia"]
         old_commit = self.pinned["avalonia-sources"][self.pinned["avalonia-native"]]["commit"]
         readme = self.root / "src/package-avalonia-native-static/README.md"
@@ -495,12 +504,12 @@ class ApplyTests(UpstreamTestCase):
         values = self.props()
         self.assertEqual((new, new), (values["AvaloniaVersion"], values["AvaloniaNativeVersion"]))
         self.assertEqual(f"{new}.1", values["AvaloniaNativePackageVersion"])
-        self.assertEqual(major, values["_Major"], "Avalonia is not an AppHost input")
+        self.assertEqual(patches, self.patches(), "Avalonia is not an AppHost input")
         commit = fake_commit("avalonia " + new)
         source = repo_versions.load(self.root)["avalonia-sources"][new]
         self.assertEqual({"url": upstream.AVALONIA_ARCHIVE.format(commit=commit), "commit": commit,
                           "sha256": hashlib.sha256(b"archive " + new.encode()).hexdigest()}, source)
-        self.assertIn(self.pinned["avalonia"], repo_versions.load(self.root)["avalonia-sources"])
+        self.assertEqual([new], list(repo_versions.load(self.root)["avalonia-sources"]), "only the pinned source stays")
         self.assert_consistent()
 
     def test_avalonia_dependency_change_is_report_only(self):
@@ -512,19 +521,23 @@ class ApplyTests(UpstreamTestCase):
         self.assertIn("not applied", stdout)
         self.assertIn("SkiaSharp", stdout)
 
-    def test_skiasharp_patch_updates(self):
-        major = int(self.props()["_Major"])
-        code, stdout, stderr = self.run_main(fake_upstream(self.root, skiasharp=True), "apply", "--skiasharp")
+    def test_inputs_move_a_vulnerable_skiasharp_line_to_its_newest_release(self):
+        line, other = self.pinned["skiasharp-versions"][-1], self.pinned["skiasharp-versions"][0]
+        client = fake_upstream(self.root, skiasharp=True, skiasharp_milestone=True, vulnerable_skiasharp=line)
+        code, _, stderr, metadata = self.apply(client)
         self.assertEqual(0, code, stderr)
-        pinned = repo_versions.load(self.root)
-        expected = {next_patch(line): {"skia-commit": fake_commit("skia " + next_patch(line)),
-                                       "harfbuzz": next_patch(self.pinned["skiasharp-sources"][line]["harfbuzz"]),
-                                       "skiasharp-commit": fake_commit("skiasharp " + next_patch(line))}
-                    for line in self.pinned["skiasharp-versions"]}
-        self.assertEqual(expected, pinned["skiasharp-sources"])
-        self.assertEqual(next_patch(self.pinned["skiasharp"]), pinned["skiasharp"])
-        self.assertEqual(major + 1, int(self.props()["_Major"]))
+        self.assertEqual({"before": True, "after": False}, {key: metadata["security"][key] for key in ("before", "after")})
+        sources = repo_versions.load(self.root)["skiasharp-sources"]
+        self.assertEqual([other, skiasharp_milestone_version(line)], sorted(sources, key=package_inputs.version_key),
+                         "only the vulnerable line moves, to the newest release of its major")
         self.assert_consistent()
+
+    def test_inputs_leave_skiasharp_to_its_line_groups(self):
+        before = self.snapshot()
+        code, _, stderr, metadata = self.apply(fake_upstream(self.root, skiasharp=True))
+        self.assertEqual(0, code, stderr)
+        self.assertEqual(before, self.snapshot())
+        self.assertEqual([], metadata["updates"])
 
 
 def evaluated(root):
@@ -549,7 +562,7 @@ class AngleTests(UpstreamTestCase):
 
     def test_moved_head_pins_the_head_and_its_depot_tools(self):
         records, (_, old_tools) = evaluated(self.root), angle_source(self.root)
-        major = int(self.props()["_Major"])
+        patches = self.patches()
         client = fake_upstream(self.root, angle_head=self.HEAD, angle_depot_tools=self.DEPOT_TOOLS)
         code, stdout, stderr, metadata = self.apply(client, "--angle")
         self.assertEqual(0, code, stderr)
@@ -558,7 +571,7 @@ class AngleTests(UpstreamTestCase):
         old = records["ChsBuffer.Angle.Static"]["default"]["version"]
         base, revision = old.rsplit(".", 1)
         self.assertEqual(f"{base}.{int(revision) + 1}", evaluated(self.root)["ChsBuffer.Angle.Static"]["default"]["version"])
-        self.assertEqual(major + 1, int(self.props()["_Major"]))
+        self.assertEqual({family: patch + 1 for family, patch in patches.items()}, self.patches())
         self.assertEqual(self.pinned["angle"], self.props()["AngleVersion"])
         self.assertEqual(["Directory.Build.props", "native/angle/conandata.yml", package_inputs.LOCK], metadata["changed"])
         self.assertIn(f"depot_tools {old_tools} -> {self.DEPOT_TOOLS} from DEPS", stdout)
@@ -588,30 +601,38 @@ class PackageVersionBumpTests(UpstreamTestCase):
         head, number = re.fullmatch(r"(.*\.)(\d+)", version).groups()
         return f"{head}{int(number) + 1}"
 
-    def apphost(self, before):
-        return {("ChsBuffer.Avalonia.AppHost", variant): (record["version"], None)
-                for variant, record in before["ChsBuffer.Avalonia.AppHost"].items()}
-
-    def assert_bumped(self, changed, expected, apphost):
-        """expected: {(family, variant): old}; the AppHost moves to the next <_Major> when `apphost`."""
+    def assert_bumped(self, changed, expected):
+        """expected: {(family, variant): old}, each moving to its next number; nothing else moves."""
         for key, old in expected.items():
             self.assertEqual((old, self.next_number(old)), changed.pop(key), key)
-        moved = {key: value for key, value in changed.items() if key[0] == "ChsBuffer.Avalonia.AppHost"}
-        self.assertEqual(apphost, bool(moved))
-        for key in moved:
-            del changed[key]
         self.assertEqual({}, changed)
 
-    def test_skia_commit_of_one_line(self):
-        before = evaluated(self.root)
-        line = self.pinned["skiasharp-versions"][0]
+    def change_skia_commit(self, major):
+        """The variant and the families of the SkiaSharp `major` line, after a change of its skia commit."""
         sources = json.loads((self.root / "native/skiasharp/versions.json").read_text(encoding="utf-8"))
+        line = next(line for line in sources if line.split(".")[0] == str(major))
         sources[line][0] = "1" * 40
         (self.root / "native/skiasharp/versions.json").write_text(json.dumps(sources), encoding="utf-8")
         variant = package_inputs._skia_variant(line)
-        changed, _ = self.bump()
-        self.assert_bumped(changed, {("ChsBuffer.SkiaSharp.Static", variant):
-                                     before["ChsBuffer.SkiaSharp.Static"][variant]["version"]}, apphost=True)
+        return variant, [family for family, variants in evaluated(self.root).items() if variant in variants]
+
+    def test_skia4_line_moves_its_own_family(self):
+        before = evaluated(self.root)
+        variant, families = self.change_skia_commit(4)
+        self.assertEqual(["ChsBuffer.Avalonia.AppHost.Skia4", "ChsBuffer.SkiaSharp.Static"], families)
+        changed, updates = self.bump()
+        self.assert_bumped(changed, {(family, variant): before[family][variant]["version"] for family in families})
+        self.assertIn("<_AppHostSkia4Patch>", updates[0].description)
+
+    def test_skia3_line_moves_the_skia4_family_through_the_build_package(self):
+        before = evaluated(self.root)
+        variant, families = self.change_skia_commit(3)
+        self.assertEqual(["ChsBuffer.Avalonia.AppHost", "ChsBuffer.SkiaSharp.Static"], families)
+        changed, updates = self.bump()
+        skia4 = ("ChsBuffer.Avalonia.AppHost.Skia4", "skia4")
+        self.assert_bumped(changed, {**{(family, variant): before[family][variant]["version"] for family in families},
+                                     skia4: before[skia4[0]][skia4[1]]["version"]})
+        self.assertEqual(3, len(updates))
 
 
 class KeepGoingTests(UpstreamTestCase):
@@ -651,9 +672,11 @@ class MetadataTests(UpstreamTestCase):
         self.assertNotIn("\n", metadata["title"])
         for cve in cves:
             self.assertIn(cve, metadata["body"])
-        self.assertIn("ChsBuffer.Avalonia.AppHost: &lt;_Major> -> ", metadata["body"])
+        self.assertIn("ChsBuffer.Avalonia.AppHost: &lt;_AppHostPatch> -> ", metadata["body"])
+        self.assertIn("ChsBuffer.Avalonia.AppHost.Skia4: &lt;_AppHostSkia4Patch> -> ", metadata["body"])
         self.assertNotIn("<!--", metadata["body"])
-        self.assertEqual(len(self.pinned["runtimes"]) + 1, len(metadata["updates"]), "one line per runtime, one bump")
+        self.assertEqual(len(self.pinned["runtimes"]) + len(package_inputs.APPHOST_PATCHES), len(metadata["updates"]),
+                         "one line per runtime, one bump per Avalonia AppHost family")
         self.assertEqual([], metadata["errors"])
 
     def test_unresolved_finding_is_not_a_fix(self):
@@ -671,7 +694,7 @@ class AvaloniaMinorTests(UpstreamTestCase):
         props = self.root / package_inputs.PROPS
         set_text(props, r"(<AvaloniaNativePackageVersion>\$\(AvaloniaNativeVersion\)\.)\d+", r"\g<1>3")
         self.relock()
-        major = self.props()["_Major"]
+        patches = self.patches()
         client = fake_upstream(self.root, avalonia=True, avalonia_minor=True, avalonia_major=True)
         code, stdout, stderr, metadata = self.apply(client, "--group", "avalonia-minor")
         self.assertEqual(0, code, stderr)
@@ -679,7 +702,7 @@ class AvaloniaMinorTests(UpstreamTestCase):
         values = self.props()
         self.assertEqual((new, new, f"{new}.1"), (values["AvaloniaVersion"], values["AvaloniaNativeVersion"],
                                                   values["AvaloniaNativePackageVersion"]))
-        self.assertEqual(major, values["_Major"])
+        self.assertEqual(patches, self.patches())
         commit = fake_commit("avalonia " + new)
         self.assertEqual({"url": upstream.AVALONIA_ARCHIVE.format(commit=commit), "commit": commit,
                           "sha256": hashlib.sha256(b"archive " + new.encode()).hexdigest()},
@@ -692,7 +715,22 @@ class AvaloniaMinorTests(UpstreamTestCase):
 
 
 class SkiaSharpLineTests(UpstreamTestCase):
-    def test_newer_milestone_of_one_line(self):
+    def test_patch_of_one_line(self):
+        line, other = self.pinned["skiasharp-versions"][-1], self.pinned["skiasharp-versions"][0]
+        patches = self.patches()
+        code, _, stderr, metadata = self.apply(fake_upstream(self.root, skiasharp=True),
+                                               "--group", f"skiasharp-{line.split('.')[0]}")
+        self.assertEqual(0, code, stderr)
+        new = next_patch(line)
+        sources = repo_versions.load(self.root)["skiasharp-sources"]
+        self.assertEqual([other, new], sorted(sources, key=package_inputs.version_key))
+        self.assertEqual(f"build(deps): update SkiaSharp to {new}", metadata["title"])
+        self.assertEqual({**patches, "ChsBuffer.Avalonia.AppHost.Skia4": patches["ChsBuffer.Avalonia.AppHost.Skia4"] + 1},
+                         self.patches(), "only the family of the line moves")
+        self.assert_consistent()
+
+    def test_newest_release_of_one_line(self):
+        # A patch of the pinned milestone and a newer milestone: only the newest release is proposed.
         line, other = self.pinned["skiasharp-versions"][:2]
         group = f"skiasharp-{line.split('.')[0]}"
         client = fake_upstream(self.root, skiasharp=True, skiasharp_milestone=True)

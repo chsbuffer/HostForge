@@ -33,11 +33,27 @@ public class NativeAotMatrixTests
         await PublishAndRunAsync(targetFramework, TestMeta);
     }
 
-    private static async Task PublishAndRunAsync(string targetFramework, bool useMeta)
+    // Control Flow Guard adds a long-jump table, whose Clang-built Skia entries Windows would reject.
+    [Test]
+    [NotInParallel("nativeaot-publish")]
+    [MethodDataSource(typeof(RepoContext), nameof(RepoContext.TargetFrameworkCases))]
+    public async Task WinX64ControlFlowGuard_RunsWithoutLongJumpTable(string targetFramework)
     {
-        string workspace = CreateWorkspace($"{targetFramework}-{(useMeta ? "meta" : "rid")}");
+        if (Rid != "win-x64")
+            Skip.Test("Control Flow Guard with the x64 Skia applies to win-x64 only.");
+
+        string executable = await PublishAndRunAsync(targetFramework, TestMeta, controlFlowGuard: true);
+        PeGuardFlags.AssertSet(executable, PeGuardFlags.CfInstrumented, "Control Flow Guard");
+        PeGuardFlags.AssertClear(executable, PeGuardFlags.CfLongJumpTablePresent, "a long-jump table");
+    }
+
+    private static async Task<string> PublishAndRunAsync(string targetFramework, bool useMeta, bool controlFlowGuard = false)
+    {
+        string workspace = CreateWorkspace($"{targetFramework}-{(useMeta ? "meta" : "rid")}{(controlFlowGuard ? "-cfg" : "")}");
         string output = Path.Combine(workspace, "publish");
         string properties = Properties(workspace) + $" -p:NativeAotMatrixTargetFramework={targetFramework} -p:UseStaticGraphicsMeta={useMeta.ToString().ToLowerInvariant()}";
+        if (controlFlowGuard)
+            properties += " -p:ControlFlowGuard=Guard";
         string arguments = $"publish NativeAotMatrix.csproj -c Release -r {Rid} {properties} -p:PublishDir=\"{output}\" -bl:\"{Path.Combine(workspace, "publish.binlog")}\" -warnaserror -v:minimal";
         CommandResult publish = await CommandRunner.RunAsync("dotnet", arguments, workspace);
         await File.WriteAllTextAsync(Path.Combine(workspace, "publish.log"), publish.CombinedOutput);
@@ -77,6 +93,7 @@ public class NativeAotMatrixTests
         AssertEx.Contains(run.CombinedOutput, $"Architecture={TargetArchitecture}");
         AssertEx.Contains(run.CombinedOutput, "SoftwarePixels=1024/1024");
         AssertEx.Contains(run.CombinedOutput, "HarfBuzzShape=OK");
+        AssertEx.Contains(run.CombinedOutput, "EmptyJpeg=InvalidInput");
         if (OperatingSystem.IsWindows() && CheckAngle)
             AssertEx.Contains(run.CombinedOutput, "AngleError=0x");
 
@@ -100,6 +117,7 @@ public class NativeAotMatrixTests
             dynamicGraphicsLibraries = 0, machOAudit = OperatingSystem.IsMacOS()
         }, new JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine($"PASS {Rid} {targetFramework} Skia={SkiaVersion} meta={useMeta}: {workspace}\n{run.CombinedOutput}");
+        return executable;
     }
 
     [Test]
@@ -177,6 +195,7 @@ public class NativeAotMatrixTests
             throw new InvalidOperationException($"Expected native HarfBuzz {harfBuzz}.{Environment.NewLine}{run.CombinedOutput}");
         AssertEx.Contains(run.CombinedOutput, "SoftwarePixels=1024/1024");
         AssertEx.Contains(run.CombinedOutput, "HarfBuzzShape=OK");
+        AssertEx.Contains(run.CombinedOutput, "EmptyJpeg=InvalidInput");
     }
 
     private static string CreateWorkspace(string purpose)

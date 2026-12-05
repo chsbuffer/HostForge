@@ -1,4 +1,19 @@
 <Project>
   <Import Project="$(MSBuildThisFileDirectory)../build/HostForge.StaticGraphics.targets"
           Condition="'$(HostForgeStaticGraphicsImported)' != 'true'" />
+
+  <!--
+    Clang 22 and later place some long-jump targets of the x64 Skia one byte past the setjmp return address
+    (llvm/llvm-project#244137). With Control Flow Guard, Windows rejects the longjmp with which libjpeg and libpng
+    recover from decode errors, and the process terminates. Link without the long-jump table; Control Flow Guard
+    stays on for indirect calls. The argument follows the /guard:cf of SetupOSSpecificProps, which otherwise
+    restores the table. It lives here rather than in HostForge.StaticGraphics.targets, which another static graphics
+    package of an earlier version may have imported first.
+  -->
+  <Target Name="HostForgeSkiaSharpWithoutLongJumpTable" AfterTargets="SetupOSSpecificProps"
+          Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64' and '$(ControlFlowGuard)' == 'Guard' and '@(HostForgeStaticPackage->WithMetadataValue('Component', 'SkiaSharp')->WithMetadataValue('Rid', 'win-x64'))' != ''">
+    <ItemGroup>
+      <LinkerArg Include="/guard:nolongjmp" />
+    </ItemGroup>
+  </Target>
 </Project>

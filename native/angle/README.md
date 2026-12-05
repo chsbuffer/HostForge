@@ -57,7 +57,7 @@ branch, follow the `Avalonia.Angle.Windows.Natives` version that Avalonia depend
 2. Set `depot_tools.commit` to the revision in ANGLE's `DEPS` at that commit.
 3. Set `AngleVersion` in `Directory.Build.props` and `version` in
    [`conanfile.py`](conanfile.py) to the same value.
-4. Update `AnglePackageVersion` and `_Major` as the package lock requires, then run
+4. Update `AnglePackageVersion`, `_AppHostPatch` and `_AppHostSkia4Patch` as the package lock requires, then run
    `task upstream-lock` (see [DEVELOPMENT.md](../../DEVELOPMENT.md#上游跟踪与版本守卫)).
 5. Check that the patches in `patches/` still apply.
 6. Check that no new root `BUILD.gn` target compiles third-party sources into the

@@ -11,7 +11,7 @@
     <NoBuild>true</NoBuild>
     <NoWarn>$(NoWarn);NU5128;NU5129</NoWarn>
     <PackageId>ChsBuffer.Avalonia.AppHost.Build</PackageId>
-    <Version>$(AvaloniaAppHostPackageVersion)</Version>
+    <Version>$(AvaloniaAppHostBuildPackageVersion)</Version>
     <Authors>ChsBuffer</Authors>
     <Description>MSBuild targets and module initializer for ChsBuffer.Avalonia.AppHost prelinked hosts. Consumes AvaloniaAppHostRids registered by per-RID packages.</Description>
     <PackageTags>avalonia;apphost;single-file;host-template;build</PackageTags>

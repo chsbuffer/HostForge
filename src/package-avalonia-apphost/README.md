@@ -4,16 +4,18 @@ Prelinked Avalonia 12 apphost and single-file host templates for .NET 10 (10.0.1
 
 ## Packages
 
-| Package | Templates |
-|---|---|
-| `ChsBuffer.Avalonia.AppHost` | All supported RIDs |
-| `ChsBuffer.Avalonia.AppHost.win-x64` | `win-x64` only |
-| `ChsBuffer.Avalonia.AppHost.win-arm64` | `win-arm64` only |
-| `ChsBuffer.Avalonia.AppHost.linux-x64` | `linux-x64` only |
-| `ChsBuffer.Avalonia.AppHost.linux-musl-x64` | `linux-musl-x64` (Alpine Linux) only |
-| `ChsBuffer.Avalonia.AppHost.linux-musl-arm64` | `linux-musl-arm64` (Alpine Linux) only |
+Two package families differ only in the SkiaSharp line linked into the templates. Reference packages of one family only; a build that references both stops with an error.
 
-Each RID package depends on the SkiaSharp and HarfBuzzSharp versions linked into its templates.
+| Templates | SkiaSharp 3, which Avalonia 12 depends on | SkiaSharp 4, the newest release |
+|---|---|---|
+| All supported RIDs | `ChsBuffer.Avalonia.AppHost` | `ChsBuffer.Avalonia.AppHost.Skia4` |
+| `win-x64` only | `ChsBuffer.Avalonia.AppHost.win-x64` | `ChsBuffer.Avalonia.AppHost.Skia4.win-x64` |
+| `win-arm64` only | `ChsBuffer.Avalonia.AppHost.win-arm64` | `ChsBuffer.Avalonia.AppHost.Skia4.win-arm64` |
+| `linux-x64` only | `ChsBuffer.Avalonia.AppHost.linux-x64` | `ChsBuffer.Avalonia.AppHost.Skia4.linux-x64` |
+| `linux-musl-x64` (Alpine Linux) only | `ChsBuffer.Avalonia.AppHost.linux-musl-x64` | `ChsBuffer.Avalonia.AppHost.Skia4.linux-musl-x64` |
+| `linux-musl-arm64` (Alpine Linux) only | `ChsBuffer.Avalonia.AppHost.linux-musl-arm64` | `ChsBuffer.Avalonia.AppHost.Skia4.linux-musl-arm64` |
+
+Each RID package depends on the SkiaSharp and HarfBuzzSharp versions linked into its templates, so the Skia 4 packages move the application to SkiaSharp 4. The Skia 4 family follows the newest SkiaSharp 4 release; its versions are numbered independently of the SkiaSharp 3 family.
 
 ## Activation
 

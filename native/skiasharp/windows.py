@@ -130,7 +130,8 @@ class WindowsBuild:
             '"-D_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS=1"',
         ]
         if self._modern:
-            cflags.extend(['"-DSK_AVOID_SLOW_RASTER_PIPELINE_BLURS"', '"-DSK_ENABLE_LEGACY_SHADERCONTEXT"'])
+            cflags.extend(['"-DSK_AVOID_SLOW_RASTER_PIPELINE_BLURS"', '"-DSK_ENABLE_LEGACY_SHADERCONTEXT"',
+                           '"-DSK_USE_SAFE_INSET_FOR_TEXTURE_SAMPLING"'])
         ldflags = ['"/DEBUG:FULL"', '"/DEBUGTYPE:CV,FIXUP"', '"/guard:cf"']
         return self._gn_text(
             [

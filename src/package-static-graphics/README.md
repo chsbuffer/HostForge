@@ -10,15 +10,15 @@ Reference `ChsBuffer.SkiaSharp.Static`, `ChsBuffer.Angle.Static` and
   <PublishAot>true</PublishAot>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
-  <PackageReference Include="ChsBuffer.SkiaSharp.Static" Version="3.119.4.2" />
-  <PackageReference Include="ChsBuffer.Angle.Static" Version="2.1.27548.2" />
-  <PackageReference Include="ChsBuffer.Avalonia.Native.Static" Version="12.2.0.1" />
+  <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+  <PackageReference Include="ChsBuffer.SkiaSharp.Static" Version="3.119.4.3" />
+  <PackageReference Include="ChsBuffer.Angle.Static" Version="2.1.27548.3" />
+  <PackageReference Include="ChsBuffer.Avalonia.Native.Static" Version="12.2.1.1" />
 </ItemGroup>
 ```
 
 Run `dotnet publish -c Release -r <RID>`. Change only the SkiaSharp static package
-version to `4.157.0.3` to use SkiaSharp 4.
+version to `4.159.0.1` to use SkiaSharp 4.
 
 The SkiaSharp meta package selects compatible managed SkiaSharp and HarfBuzzSharp
 versions, and Linux native assets of the same versions, through its RID package
@@ -26,9 +26,9 @@ dependencies. No additional graphics package references are required. Only the
 matching RID contributes native inputs.
 ANGLE applies to Windows; Avalonia.Native applies to macOS.
 
-SkiaSharp 3.119.4 and 4.157.0 each include eight RIDs: `win-x64`, `win-arm64`,
+SkiaSharp 3.119.4 and 4.159.0 each include eight RIDs: `win-x64`, `win-arm64`,
 `linux-x64`, `linux-arm64`, `linux-musl-x64`, `linux-musl-arm64`, `osx-x64` and
-`osx-arm64`. ANGLE includes both Windows RIDs; Avalonia.Native 12.2.0 includes
+`osx-arm64`. ANGLE includes both Windows RIDs; Avalonia.Native 12.2.1 includes
 both macOS RIDs. Meta packages require the exact matching RID package versions.
 
 All packages share the same build integration and error codes:

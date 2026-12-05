@@ -33,7 +33,14 @@ def _module(name):
 package_inputs = _module("package_inputs")
 upstream = _module("upstream")
 
-MAJOR = r"(<_Major\b[^>]*>)(\d+)(</_Major>)"
+APPHOST = package_inputs.APPHOST
+SKIA4 = "ChsBuffer.Avalonia.AppHost.Skia4"
+
+
+def patch_pattern(family):
+    """The patch number of an Avalonia AppHost family in Directory.Build.props, as increment() takes it."""
+    name = package_inputs.APPHOST_PATCHES[family]
+    return rf"(<{name}\b[^>]*>)(\d+)(</{name}>)"
 
 
 class PackageLockTests(unittest.TestCase):
@@ -75,6 +82,16 @@ def replace(path, pattern, replacement):
 def increment(path, pattern, by=1):
     """Add `by` to the number captured by the second group of `pattern` (groups: prefix, number, suffix)."""
     replace(path, pattern, lambda match: f"{match.group(1)}{int(match.group(2)) + by}{match.group(3)}")
+
+
+def change_skia_commit(root, major, commit):
+    """Point the pinned SkiaSharp line of `major` at another skia commit; returns its variant."""
+    path = root / "native/skiasharp/versions.json"
+    sources = json.loads(path.read_text(encoding="utf-8"))
+    line = next(version for version in sources if version.split(".")[0] == str(major))
+    sources[line][0] = commit
+    path.write_text(json.dumps(sources), encoding="utf-8")
+    return f"skia{major}"
 
 
 def change_vmr_commit(root, commit):
@@ -126,13 +143,24 @@ class LockMechanicsTests(unittest.TestCase):
             code = upstream.main(["--root", str(self.root), "lock", *arguments])
         return code, stdout.getvalue() + stderr.getvalue()
 
+    def apphost_families(self):
+        return [(family, variant) for family in package_inputs.APPHOST_PATCHES
+                for variant in package_inputs.compute(self.root)[family]]
+
+    def bump_apphost(self):
+        for family in package_inputs.APPHOST_PATCHES:
+            increment(self.props, patch_pattern(family))
+
     def test_versions_follow_msbuild(self):
         records = package_inputs.compute(self.root)
         values = package_inputs.evaluate([self.props])
-        apphost = records["ChsBuffer.Avalonia.AppHost"]
-        base = f"{values['TargetAvaloniaVersion']}.{values['_Major']}"
-        for variant, item in apphost.items():
-            self.assertEqual(base if variant == "skia3" else f"{base}-{variant}", item["version"])
+        self.assertEqual({APPHOST: ["skia3"], SKIA4: ["skia4"]},
+                         {family: list(records[family]) for family in package_inputs.APPHOST_PATCHES})
+        for family, name in package_inputs.APPHOST_PATCHES.items():
+            for item in records[family].values():
+                self.assertEqual(f"{values['TargetAvaloniaVersion']}.{values[name]}", item["version"])
+        self.assertEqual(records[APPHOST]["skia3"]["version"], records[SKIA4]["skia4"]["inputs"]["build"])
+        self.assertNotIn("build", records[APPHOST]["skia3"]["inputs"])
         for item in records["ChsBuffer.SkiaSharp.Static"].values():
             self.assertRegex(item["version"], rf"^{re.escape(item['inputs']['version'])}\.\d+$")
         angle = records["ChsBuffer.Angle.Static"]["default"]
@@ -142,18 +170,17 @@ class LockMechanicsTests(unittest.TestCase):
 
     def test_vmr_commit_change_requires_new_versions(self):
         framework = change_vmr_commit(self.root, "0" * 40)
-        expected = [("ChsBuffer.AppHost.Static", framework)] + \
-                   [("ChsBuffer.Avalonia.AppHost", variant) for variant in
-                    package_inputs.compute(self.root)["ChsBuffer.Avalonia.AppHost"]]
+        expected = [("ChsBuffer.AppHost.Static", framework)] + self.apphost_families()
         self.assertEqual(sorted(expected), self.violated())
 
         code, output = self.lock_command("--check")
         self.assertEqual(1, code)
         self.assertIn(f"runtimes/{framework}/vmr-commit", output)
-        self.assertIn("<_Major>", output)
+        for name in package_inputs.APPHOST_PATCHES.values():
+            self.assertIn(f"<{name}>", output)
         self.assertIn("AppHostStatic.csproj", output)
 
-        increment(self.props, MAJOR)
+        self.bump_apphost()
         self.assertEqual([("ChsBuffer.AppHost.Static", framework)], self.violated())
         increment(self.root / package_inputs.APPHOST_STATIC, r"(<Version>\$\(HostLibsVersion\)-alpha\.)(\d+)(</Version>)")
         self.assertEqual([], self.violated())
@@ -168,27 +195,33 @@ class LockMechanicsTests(unittest.TestCase):
             replace(angle, r'^(sources:\n(?:  .*\n)*  commit: *")[0-9a-f]*(")', r"\g<1>" + "1" * 40 + r"\g<2>")
         else:
             replace(angle, r'^(sources:\n(?:  .*\n)*?  branch: .*\n)', r'\g<1>  commit: "' + "1" * 40 + '"\n')
-        apphost = [("ChsBuffer.Avalonia.AppHost", variant) for variant in
-                   package_inputs.compute(self.root)["ChsBuffer.Avalonia.AppHost"]]
+        apphost = self.apphost_families()
         self.assertEqual(sorted([("ChsBuffer.Angle.Static", "default")] + apphost), self.violated())
         increment(self.props, r"(<AnglePackageVersion>.*\)\.)(\d+)(</AnglePackageVersion>)")
         self.assertEqual(sorted(apphost), self.violated())
-        increment(self.props, MAJOR)
+        self.bump_apphost()
         self.assertEqual([], self.violated())
 
-    def test_variant_version_conflict_is_refused(self):
-        # skia4 loses its prerelease suffix and claims the version of skia3.
-        replace(self.props, r"(<_AvaloniaAppHostPreview Condition=\"[^\"]*'\$\(_Preview\)' == ''\">)skia4(<)", r"\1\2")
-        increment(self.props, MAJOR)
-        conflicts = package_inputs.conflicts(package_inputs.compute(self.root))
-        self.assertEqual([("ChsBuffer.Avalonia.AppHost", ["skia3", "skia4"])],
-                         [(item["family"], item["variants"]) for item in conflicts])
-        before = self.lock_text()
-        for arguments in ((), ("--check",)):
-            code, output = self.lock_command(*arguments)
-            self.assertEqual(1, code, arguments)
-            self.assertIn("skia3, skia4", output)
-        self.assertEqual(before, self.lock_text())
+    def test_skia4_change_leaves_the_skia3_family(self):
+        variant = change_skia_commit(self.root, 4, "2" * 40)
+        self.assertEqual(sorted([("ChsBuffer.SkiaSharp.Static", variant), (SKIA4, variant)]), self.violated())
+        increment(self.props, patch_pattern(SKIA4))
+        increment(self.props, r"(<SkiaSharpPackageVersion Condition=\"[^\"]*'4\.'[^\"]*\">.*\.)(\d+)(<)")
+        self.assertEqual([], self.violated())
+
+    def test_build_package_version_is_a_skia4_input(self):
+        # The Build package, versioned with the Skia 3 family, reaches the Skia 4 RID packages only through a new
+        # version of their own.
+        increment(self.props, patch_pattern(APPHOST))
+        self.assertEqual([(SKIA4, "skia4")], self.violated())
+        increment(self.props, patch_pattern(SKIA4))
+        self.assertEqual([], self.violated())
+
+    def test_skiasharp_lines_need_families_of_their_own(self):
+        replace(self.props, r"(<AvaloniaAppHostPackageId Condition=\"\$\(SkiaSharpVersion\.StartsWith\(')4(\.'\)\)\">)",
+                r"\g<1>5\2")
+        with self.assertRaisesRegex(ValueError, f"share the package family {re.escape(APPHOST)}"):
+            package_inputs.compute(self.root)
 
     def test_unnormalized_version_is_refused(self):
         # 12.1.6.01 is 12.1.6.1 on nuget.org, which --skip-duplicate would skip with the new source.
@@ -210,7 +243,7 @@ class LockMechanicsTests(unittest.TestCase):
         self.assertEqual(before, self.lock_text())
 
     def test_lock_check_reports_a_stale_lock(self):
-        increment(self.props, MAJOR)
+        self.bump_apphost()
         code, output = self.lock_command("--check")
         self.assertEqual(1, code)
         self.assertIn("out of date", output)
@@ -246,14 +279,14 @@ class CommittedLockTests(LockMechanicsTests):
         self.assertEqual([], package_inputs.guard(package_inputs.read_lock(self.root), package_inputs.compute(self.root)))
 
     def bump_apphost_versions(self):
-        increment(self.props, MAJOR)
+        self.bump_apphost()
         increment(self.root / package_inputs.APPHOST_STATIC, r"(<Version>\$\(HostLibsVersion\)-alpha\.)(\d+)(</Version>)")
 
     def test_versions_moving_back_from_a_committed_version_are_refused(self):
-        increment(self.props, MAJOR)
+        increment(self.props, patch_pattern(SKIA4))
         self.assertEqual(0, self.lock_command()[0])
         self.commit("bump")
-        increment(self.props, MAJOR, by=-1)
+        increment(self.props, patch_pattern(SKIA4), by=-1)
         before = self.lock_text()
         code, output = self.lock_command()
         self.assertEqual(1, code)

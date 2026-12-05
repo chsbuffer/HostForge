@@ -21,22 +21,24 @@
           Update the files of one group, computed from the repository as it is (one pull request per group):
             inputs          (default) .NET runtime patch releases with the official Linux build
                             containers of their VMR commit (a preview pin is report only), the Avalonia patch
-                            release of the pinned minor, SkiaSharp patch releases of the pinned milestones and the
-                            head of the pinned ANGLE branch with the depot_tools revision of its DEPS. --dotnet,
-                            --avalonia, --skiasharp and --angle select a subset.
+                            release of the pinned minor, the newest release of a SkiaSharp line whose pinned
+                            SkiaSharp or HarfBuzzSharp version has a NuGet advisory, and the head of the pinned
+                            ANGLE branch with the depot_tools revision of its DEPS. --dotnet, --avalonia,
+                            --skiasharp and --angle select a subset.
             avalonia-minor  the newest release of the newest Avalonia minor of the pinned major, when it declares
                             the SkiaSharp, HarfBuzzSharp and ANGLE versions of the pinned Avalonia; otherwise
                             report only, like newer majors.
-            skiasharp-<N>   one per pinned SkiaSharp line: the newest release of a newer milestone of N.x; newer
-                            majors are report only.
+            skiasharp-<N>   one per pinned SkiaSharp line: the newest release of N.x, a patch or a newer
+                            milestone; only the newest release is maintained, so an older patch release is never
+                            proposed. Newer majors are report only.
             tools           Task, uv, conan and ninja (the == pins in pyproject.toml), TUnit and
                             Microsoft.Build.Locator. Microsoft.Build is not tracked: it is referenced without its
                             runtime assets, which come from the SDK, so it follows the SDK.
             llvm            the LLVM release installed by .github/actions/install-llvm; this changes the compiled
                             binaries but no package version.
           Groups that change package inputs give every package family whose locked version would get other
-          inputs a new version (<_Major> + 1 once, otherwise its revision or prerelease number + 1) and write
-          the lock. Writes every file or none, and lists tracked files that still mention the old versions.
+          inputs a new version (the patch number of an Avalonia AppHost family + 1 once, otherwise its revision
+          or prerelease number + 1) and write the lock. Writes every file or none, and lists tracked files that still mention the old versions.
           --keep-going records a failed lookup other than .NET and skips that item. --metadata FILE writes a
           JSON summary for the pull request (group, changed files, target, title, body, updates, notes, errors
           and, for inputs, the security verdict before and after), also when nothing changed, never on exit
@@ -106,7 +108,6 @@ LLVM_RELEASES = f"{GITHUB_API}/repos/llvm/llvm-project/releases?per_page=30"
 # Avalonia packages declare these; the AppHost and static packages depend on the same three.
 TRACKED_DEPENDENCIES = ("SkiaSharp", "HarfBuzzSharp", "Avalonia.Angle.Windows.Natives")
 SEVERITY = {0: "low", 1: "moderate", 2: "high", 3: "critical"}
-APPHOST = "ChsBuffer.Avalonia.AppHost"
 
 ANGLE_DATA = "native/angle/conandata.yml"
 # The mono/SkiaSharp build files (git blob SHAs) that the native/skiasharp recipes were checked against, per version.
@@ -677,12 +678,11 @@ def skiasharp_versions(client):
     return [version for version in nuget_versions(client, "SkiaSharp") if is_stable(version)]
 
 
-def skiasharp_targets(stable, line):
-    """(newest release of the pinned milestone if newer, newest release of a newer milestone of the same major)."""
-    milestone, major = _numbers(line, 2), _numbers(line, 1)
-    patch = max([version for version in stable if _numbers(version, 2) == milestone] or [line], key=version_key)
-    newer = [version for version in stable if _numbers(version, 1) == major and _numbers(version, 2) > milestone]
-    return (patch if version_key(patch) > version_key(line) else None), (max(newer, key=version_key) if newer else None)
+def skiasharp_target(stable, line):
+    """The newest release of the major of the pinned `line` when it is newer than `line`, else None."""
+    newest = max([version for version in stable if _numbers(version, 1) == _numbers(line, 1)] or [line],
+                 key=version_key)
+    return newest if version_key(newest) > version_key(line) else None
 
 
 def skiasharp_new_majors(stable, lines):
@@ -706,15 +706,15 @@ def skiasharp_report(client, pinned):
     lines = []
     for line in pinned["skiasharp-versions"]:
         major = line.split(".")[0]
-        patch, milestone = skiasharp_targets(skia, line)
-        same_major = max([v for v in skia if v.split(".")[0] == major] or [line], key=version_key)
+        target = skiasharp_target(skia, line)
+        same_milestone = max([v for v in skia if _numbers(v, 2) == _numbers(line, 2)] or [line], key=version_key)
         pinned_harfbuzz = pinned["skiasharp-sources"][line]["harfbuzz"]
         harfbuzz_major = pinned_harfbuzz.split(".")[0]
         lines.append({"pinned": line, "harfbuzz": pinned_harfbuzz,
                       "harfbuzz-latest": max([v for v in harfbuzz if v.split(".")[0] == harfbuzz_major] or [pinned_harfbuzz],
                                              key=version_key),
-                      "milestone-latest": patch or line, "major-latest": same_major, "milestone": milestone,
-                      "patch": skiasharp_source(client, patch) if patch else None})
+                      "milestone-latest": same_milestone, "major-latest": target or line,
+                      "target": skiasharp_source(client, target) if target else None})
     new_majors = skiasharp_new_majors(skia, pinned["skiasharp-versions"]) if skia else {}
     return {"lines": lines, "newest": max(skia, key=version_key) if skia else None,
             "newer-majors": [version for versions in new_majors.values() for version in versions],
@@ -1059,14 +1059,12 @@ def _sections(report):
         for line in skia["lines"]:
             rows.append([line["pinned"], line["milestone-latest"], line["major-latest"], line["harfbuzz"],
                          line["harfbuzz-latest"]])
-            patch = line["patch"]
-            if patch:
-                notes.append(f"{line['pinned']} -> {patch['version']}: skia {patch['skia-commit']}, HarfBuzzSharp "
-                             f"{patch['harfbuzz']}" + (f" ({'; '.join(patch['problems'])}; report only)"
-                                                       if patch["problems"] else " (apply group inputs)"))
-            if line["milestone"]:
-                notes.append(f"{line['pinned']}: newer milestone {line['milestone']} "
-                             f"(apply group skiasharp-{line['pinned'].split('.')[0]})")
+            target = line["target"]
+            if target:
+                notes.append(f"{line['pinned']} -> {target['version']}: skia {target['skia-commit']}, HarfBuzzSharp "
+                             f"{target['harfbuzz']}" + (f" ({'; '.join(target['problems'])}; report only)"
+                                                        if target["problems"] else
+                                                        f" (apply group skiasharp-{line['pinned'].split('.')[0]})"))
         if skia["newer-majors"]:
             notes.append("newer major releases (report only): " + ", ".join(skia["newer-majors"]))
         notes.append(f"newest stable SkiaSharp {skia['newest']}, HarfBuzzSharp {skia['harfbuzz-newest']}")
@@ -1407,23 +1405,23 @@ def _replace_entry(text, old, new, value):
     return _dump_entries({(new if key == old else key): (value if key == old else item) for key, item in entries.items()})
 
 
-def bump_major(text):
-    match = re.search(r"<_Major\b[^>]*>(\d+)</_Major>", text)
+def bump_patch(text, name):
+    """Add one to the property `name`, a patch number; returns the text and the new number."""
+    match = re.search(rf"<{name}\b[^>]*>(\d+)</{name}>", text)
     if match is None:
-        raise UpstreamError(f"{package_inputs.PROPS}: <_Major> is not a number")
-    return _substitute(text, r"(<_Major\b[^>]*>)\d+(</_Major>)", rf"\g<1>{int(match.group(1)) + 1}\g<2>",
+        raise UpstreamError(f"{package_inputs.PROPS}: <{name}> is not a number")
+    return _substitute(text, rf"(<{name}\b[^>]*>)\d+(</{name}>)", rf"\g<1>{int(match.group(1)) + 1}\g<2>",
                        package_inputs.PROPS), int(match.group(1)) + 1
 
 
-def append_avalonia_source(text, version, url, sha256, commit):
-    match = re.search(r"^sources:\n((?:  .*\n?)+)", text, re.M)
+def set_avalonia_source(text, version, url, sha256, commit):
+    """conandata.yml of AvaloniaNative with `sources` holding only `version`, the one the packages are built from;
+    the package locks on the history of main keep the sources of earlier versions."""
+    match = re.search(r"^sources:\n(?:  .*\n?)+", text, re.M)
     if match is None:
         raise UpstreamError("native/avalonianative/conandata.yml: missing sources")
-    head = text[:match.end()]
-    if not head.endswith("\n"):
-        head += "\n"
-    entry = f'  "{version}":\n    url: "{url}"\n    sha256: "{sha256}"\n    commit: "{commit}"\n'
-    return head + entry + text[match.end():]
+    entry = f'sources:\n  "{version}":\n    url: "{url}"\n    sha256: "{sha256}"\n    commit: "{commit}"\n'
+    return text[:match.start()] + entry + text[match.end():]
 
 
 def set_angle_commits(text, commit, depot_tools):
@@ -1455,51 +1453,62 @@ def version_pairs(before, after):
             if before.get(family, {}).get(variant, {}).get("version") not in (None, record["version"])]
 
 
+def _bump_family(props, static, family, variants, bump):
+    """(props, static, what): the texts with the version of `family` moved on, and what moved."""
+    if family in package_inputs.APPHOST_PATCHES:
+        name = package_inputs.APPHOST_PATCHES[family]
+        props, patch = bump_patch(props, name)
+        return props, static, f"<{name}> -> {patch}"
+    if family == "ChsBuffer.Angle.Static":
+        return (_increment(props, "AnglePackageVersion", package_inputs.PROPS), static,
+                "revision of <AnglePackageVersion> + 1")
+    if family == "ChsBuffer.Avalonia.Native.Static":
+        return (_increment(props, "AvaloniaNativePackageVersion", package_inputs.PROPS), static,
+                "revision of <AvaloniaNativePackageVersion> + 1")
+    if family == "ChsBuffer.SkiaSharp.Static":
+        for variant in dict.fromkeys(variants):
+            major = re.fullmatch(r"skia(\d+)", variant)
+            if major is None:
+                raise UpstreamError(f"{family}: unexpected variant {variant}")
+            props = _increment(props, "SkiaSharpPackageVersion", package_inputs.PROPS,
+                               condition=rf"StartsWith\('{major.group(1)}\.'\)")
+        return props, static, "revision of <SkiaSharpPackageVersion> + 1"
+    if family == "ChsBuffer.AppHost.Static":
+        return (props, _increment(static, "Version", package_inputs.APPHOST_STATIC),
+                f"prerelease number of <Version> in {package_inputs.APPHOST_STATIC} + 1")
+    raise UpstreamError(f"{family}: no automatic version bump; {bump}")
+
+
 def bump_package_versions(stage, lock):
-    """Give every package family whose computed version is locked with other inputs a new version: <_Major> + 1
-    once for the AppHost, otherwise the revision (or the prerelease number of ChsBuffer.AppHost.Static) + 1.
-    Returns one Update per family."""
+    """Give every package family whose computed version is locked with other inputs a new version, once: its patch
+    number + 1 for an Avalonia AppHost family, otherwise the revision (or the prerelease number of
+    ChsBuffer.AppHost.Static) + 1. A new version can change the inputs of another family (the Build package version
+    of ChsBuffer.Avalonia.AppHost is an input of ChsBuffer.Avalonia.AppHost.Skia4), so the check repeats until no
+    other family needs one. Returns one Update per family."""
     stage = Path(stage)
-    before = package_inputs.compute(stage)
-    families = {}
-    for item in package_inputs.violations(package_inputs.lock_entries(lock), before):
-        families.setdefault(item["family"], []).append(item["variant"])
-    if not families:
-        return []
-    props, newline = _read(stage / package_inputs.PROPS)
-    static, static_newline = _read(stage / package_inputs.APPHOST_STATIC)
+    locked = package_inputs.lock_entries(lock)
+    before = records = package_inputs.compute(stage)
     what = {}
-    for family, variants in families.items():
-        if family == APPHOST:
-            props, major = bump_major(props)
-            what[family] = f"<_Major> -> {major}"
-        elif family == "ChsBuffer.Angle.Static":
-            props = _increment(props, "AnglePackageVersion", package_inputs.PROPS)
-            what[family] = "revision of <AnglePackageVersion> + 1"
-        elif family == "ChsBuffer.Avalonia.Native.Static":
-            props = _increment(props, "AvaloniaNativePackageVersion", package_inputs.PROPS)
-            what[family] = "revision of <AvaloniaNativePackageVersion> + 1"
-        elif family == "ChsBuffer.SkiaSharp.Static":
-            for variant in dict.fromkeys(variants):
-                major = re.fullmatch(r"skia(\d+)", variant)
-                if major is None:
-                    raise UpstreamError(f"{family}: unexpected variant {variant}")
-                props = _increment(props, "SkiaSharpPackageVersion", package_inputs.PROPS,
-                                   condition=rf"StartsWith\('{major.group(1)}\.'\)")
-            what[family] = "revision of <SkiaSharpPackageVersion> + 1"
-        elif family == "ChsBuffer.AppHost.Static":
-            static = _increment(static, "Version", package_inputs.APPHOST_STATIC)
-            what[family] = f"prerelease number of <Version> in {package_inputs.APPHOST_STATIC} + 1"
-        else:
-            raise UpstreamError(f"{family}: no automatic version bump; {before[family][variants[0]]['bump']}")
-    _write(stage / package_inputs.PROPS, props, newline)
-    _write(stage / package_inputs.APPHOST_STATIC, static, static_newline)
-    after = package_inputs.compute(stage)
+    while True:
+        pending = {}
+        for item in package_inputs.violations(locked, records):
+            if item["family"] not in what:
+                pending.setdefault(item["family"], []).append(item)
+        if not pending:
+            break
+        props, newline = _read(stage / package_inputs.PROPS)
+        static, static_newline = _read(stage / package_inputs.APPHOST_STATIC)
+        for family, items in pending.items():
+            props, static, what[family] = _bump_family(props, static, family, [item["variant"] for item in items],
+                                                       items[0]["bump"])
+        _write(stage / package_inputs.PROPS, props, newline)
+        _write(stage / package_inputs.APPHOST_STATIC, static, static_newline)
+        records = package_inputs.compute(stage)
     updates = []
-    for family, variants in families.items():
-        versions = ", ".join(f"{before[family][variant]['version']} -> {after[family][variant]['version']}"
-                             for variant in after[family]
-                             if before[family][variant]["version"] != after[family][variant]["version"])
+    for family in what:
+        versions = ", ".join(f"{before[family][variant]['version']} -> {records[family][variant]['version']}"
+                             for variant in records[family]
+                             if before[family][variant]["version"] != records[family][variant]["version"])
         updates.append(Update("bump", f"{family}: {what[family]} ({versions}); its inputs changed", [], None))
     return updates
 
@@ -1645,9 +1654,8 @@ def avalonia_update(run, candidate):
             return text
 
         _edit(root, package_inputs.PROPS, props)
-        if not existing:
-            _edit(root, "native/avalonianative/conandata.yml",
-                  lambda text: append_avalonia_source(text, version, url, sha256, commit))
+        _edit(root, "native/avalonianative/conandata.yml",
+              lambda text: set_avalonia_source(text, version, url, sha256, commit))
 
     versions = list(dict.fromkeys([current, native]))
     # The package documentation names the source commit of the archives next to their version.
@@ -1747,25 +1755,35 @@ def _skiasharp_line(run, line, version):
     return skiasharp_update(run, line, source, build) if build else []
 
 
-def plan_skiasharp(run):
-    """The newest patch release of each pinned SkiaSharp milestone."""
-    lines = run.pinned["skiasharp-versions"]
-    targets = run.attempt("SkiaSharp", lambda: {line: skiasharp_targets(skiasharp_versions(run.client), line)[0]
-                                                 for line in lines})
+def plan_skiasharp_security(run):
+    """The newest release of each pinned SkiaSharp line whose SkiaSharp or HarfBuzzSharp version has a NuGet
+    advisory. The skiasharp-<N> group proposes the same release; the inputs group carries it as well because its
+    security verdict is the one the workflow checks."""
+    def lookup():
+        vulnerable = {(item["package"], item["version"]) for item in vulnerability_report(run.client, run.pinned)
+                      if item["advisories"]}
+        lines = [line for line in run.pinned["skiasharp-versions"]
+                 if ("SkiaSharp", line) in vulnerable
+                 or ("HarfBuzzSharp", run.pinned["skiasharp-sources"][line]["harfbuzz"]) in vulnerable]
+        stable = skiasharp_versions(run.client) if lines else []
+        return {line: skiasharp_target(stable, line) for line in lines}
+
     updates = []
-    for line, patch in (targets or {}).items():
-        if patch:
-            updates += _skiasharp_line(run, line, patch)
+    for line, target in (run.attempt("SkiaSharp advisories", lookup) or {}).items():
+        if target:
+            updates += _skiasharp_line(run, line, target)
+        else:
+            run.notes.append(f"SkiaSharp {line} has an advisory and no newer release of its major")
     return updates
 
 
 def plan_skiasharp_major(run, major):
-    """The newest release of a newer milestone of the pinned SkiaSharp `major`.x line; newer majors are report only."""
+    """The newest release of the pinned SkiaSharp `major`.x line; newer majors are report only."""
     line = next(line for line in run.pinned["skiasharp-versions"] if _numbers(line, 1)[0] == major)
 
     def lookup():
         stable = skiasharp_versions(run.client)
-        return {"milestone": skiasharp_targets(stable, line)[1],
+        return {"target": skiasharp_target(stable, line),
                 "majors": skiasharp_new_majors(stable, run.pinned["skiasharp-versions"]).get(major, [])}
 
     found = run.attempt("SkiaSharp", lookup)
@@ -1773,7 +1791,7 @@ def plan_skiasharp_major(run, major):
         return []
     if found["majors"]:
         run.notes.append("SkiaSharp newer major releases (report only): " + ", ".join(found["majors"]))
-    return _skiasharp_line(run, line, found["milestone"]) if found["milestone"] else []
+    return _skiasharp_line(run, line, found["target"]) if found["target"] else []
 
 
 def angle_candidate(client, root):
@@ -1836,8 +1854,10 @@ def plan_angle(run):
 
 
 def plan_inputs(run, selection):
-    """.NET, Avalonia, SkiaSharp and ANGLE; without --keep-going any failed lookup aborts the whole run."""
-    planners = {"dotnet": plan_dotnet, "avalonia": plan_avalonia, "skiasharp": plan_skiasharp, "angle": plan_angle}
+    """.NET, Avalonia, SkiaSharp security releases and ANGLE; without --keep-going any failed lookup aborts the
+    whole run."""
+    planners = {"dotnet": plan_dotnet, "avalonia": plan_avalonia, "skiasharp": plan_skiasharp_security,
+                "angle": plan_angle}
     updates = []
     for kind in INPUT_KINDS:
         if kind not in selection:
@@ -2273,7 +2293,7 @@ def main(argv=None, client=None):
     apply.add_argument("--dotnet", action="store_true", help="inputs group: .NET runtime patch releases")
     apply.add_argument("--avalonia", action="store_true", help="inputs group: Avalonia patch release of the pinned minor")
     apply.add_argument("--skiasharp", action="store_true",
-                       help="inputs group: SkiaSharp patch releases of the pinned milestones")
+                       help="inputs group: the newest release of SkiaSharp lines with a NuGet advisory")
     apply.add_argument("--angle", action="store_true", help="inputs group: head of the pinned ANGLE branch")
     apply.add_argument("--keep-going", action="store_true",
                        help="record a failed lookup other than .NET and skip that item instead of aborting")
