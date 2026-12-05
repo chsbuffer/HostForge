@@ -1414,15 +1414,14 @@ def bump_patch(text, name):
                        package_inputs.PROPS), int(match.group(1)) + 1
 
 
-def append_avalonia_source(text, version, url, sha256, commit):
-    match = re.search(r"^sources:\n((?:  .*\n?)+)", text, re.M)
+def set_avalonia_source(text, version, url, sha256, commit):
+    """conandata.yml of AvaloniaNative with `sources` holding only `version`, the one the packages are built from;
+    the package locks on the history of main keep the sources of earlier versions."""
+    match = re.search(r"^sources:\n(?:  .*\n?)+", text, re.M)
     if match is None:
         raise UpstreamError("native/avalonianative/conandata.yml: missing sources")
-    head = text[:match.end()]
-    if not head.endswith("\n"):
-        head += "\n"
-    entry = f'  "{version}":\n    url: "{url}"\n    sha256: "{sha256}"\n    commit: "{commit}"\n'
-    return head + entry + text[match.end():]
+    entry = f'sources:\n  "{version}":\n    url: "{url}"\n    sha256: "{sha256}"\n    commit: "{commit}"\n'
+    return text[:match.start()] + entry + text[match.end():]
 
 
 def set_angle_commits(text, commit, depot_tools):
@@ -1655,9 +1654,8 @@ def avalonia_update(run, candidate):
             return text
 
         _edit(root, package_inputs.PROPS, props)
-        if not existing:
-            _edit(root, "native/avalonianative/conandata.yml",
-                  lambda text: append_avalonia_source(text, version, url, sha256, commit))
+        _edit(root, "native/avalonianative/conandata.yml",
+              lambda text: set_avalonia_source(text, version, url, sha256, commit))
 
     versions = list(dict.fromkeys([current, native]))
     # The package documentation names the source commit of the archives next to their version.

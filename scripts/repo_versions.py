@@ -7,7 +7,7 @@ Taskfile defaults, CI matrices and tests read these values instead of repeating 
 - native/hostlibs/versions.json: VMR tag and commit of each .NET runtime.
 - native/skiasharp/versions.json: mono/skia commit, HarfBuzzSharp version and mono/SkiaSharp tag commit of each
   SkiaSharp version.
-- native/avalonianative/conandata.yml: Avalonia source archive of each version.
+- native/avalonianative/conandata.yml: Avalonia source archive of AvaloniaNativeVersion.
 - native/angle/conandata.yml: ANGLE source branch and commit.
 
 Usage: python scripts/repo_versions.py [--get KEY] [--github-output]
@@ -117,9 +117,9 @@ def problems(versions):
     if versions["avalonia-native"] != versions["avalonia"]:
         # Consumers restore Avalonia.Native at AvaloniaVersion; a static payload of another version fails HFG0004.
         found.append(f"AvaloniaNativeVersion {versions['avalonia-native']} != AvaloniaVersion {versions['avalonia']}")
-    if versions["avalonia-native"] not in versions["avalonia-sources"]:
-        found.append(f"AvaloniaNativeVersion {versions['avalonia-native']} has no source in "
-                     "native/avalonianative/conandata.yml")
+    if list(versions["avalonia-sources"]) != [versions["avalonia-native"]]:
+        found.append(f"native/avalonianative/conandata.yml has sources for {', '.join(versions['avalonia-sources'])}; "
+                     f"it holds only the source of AvaloniaNativeVersion {versions['avalonia-native']}")
     return found
 
 

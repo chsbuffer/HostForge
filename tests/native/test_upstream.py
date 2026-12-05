@@ -509,7 +509,7 @@ class ApplyTests(UpstreamTestCase):
         source = repo_versions.load(self.root)["avalonia-sources"][new]
         self.assertEqual({"url": upstream.AVALONIA_ARCHIVE.format(commit=commit), "commit": commit,
                           "sha256": hashlib.sha256(b"archive " + new.encode()).hexdigest()}, source)
-        self.assertIn(self.pinned["avalonia"], repo_versions.load(self.root)["avalonia-sources"])
+        self.assertEqual([new], list(repo_versions.load(self.root)["avalonia-sources"]), "only the pinned source stays")
         self.assert_consistent()
 
     def test_avalonia_dependency_change_is_report_only(self):
