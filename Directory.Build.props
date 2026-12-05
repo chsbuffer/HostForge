@@ -5,7 +5,7 @@
     <AngleVersion>2.1.27548.20260419</AngleVersion>
     <SkiaSharpVersion Condition="'$(SkiaSharpVersion)' == ''">3.119.4</SkiaSharpVersion>
     <HarfBuzzVersion Condition="'$(HarfBuzzVersion)' == '' and '$(SkiaSharpVersion)' == '3.119.4'">8.3.1.5</HarfBuzzVersion>
-    <HarfBuzzVersion Condition="'$(HarfBuzzVersion)' == '' and '$(SkiaSharpVersion)' == '4.157.0'">14.4.0.200</HarfBuzzVersion>
+    <HarfBuzzVersion Condition="'$(HarfBuzzVersion)' == '' and '$(SkiaSharpVersion)' == '4.159.0'">15.0.0.100</HarfBuzzVersion>
     <AvaloniaNativeVersion Condition="'$(AvaloniaNativeVersion)' == ''">12.2.1</AvaloniaNativeVersion>
   </PropertyGroup>
 
@@ -27,7 +27,7 @@
   <!-- Increment only the affected native version line when publishing a fix. -->
   <PropertyGroup>
     <SkiaSharpPackageVersion Condition="$(SkiaSharpVersion.StartsWith('3.'))">$(SkiaSharpVersion).2</SkiaSharpPackageVersion>
-    <SkiaSharpPackageVersion Condition="$(SkiaSharpVersion.StartsWith('4.'))">$(SkiaSharpVersion).3</SkiaSharpPackageVersion>
+    <SkiaSharpPackageVersion Condition="$(SkiaSharpVersion.StartsWith('4.'))">$(SkiaSharpVersion).1</SkiaSharpPackageVersion>
     <AnglePackageVersion>$([System.Version]::Parse('$(AngleVersion)').ToString(3)).2</AnglePackageVersion>
     <AvaloniaNativePackageVersion>$(AvaloniaNativeVersion).1</AvaloniaNativePackageVersion>
   </PropertyGroup>
@@ -39,7 +39,7 @@
   <PropertyGroup>
     <TargetAvaloniaVersion>12.0</TargetAvaloniaVersion>
     <_AppHostPatch>8</_AppHostPatch>
-    <_AppHostSkia4Patch>8</_AppHostSkia4Patch>
+    <_AppHostSkia4Patch>9</_AppHostSkia4Patch>
     <_Preview Condition="'$(_Preview)' == ''"></_Preview>
     <_AppHostPreviewSuffix Condition="'$(_Preview)' != ''">-$(_Preview)</_AppHostPreviewSuffix>
 

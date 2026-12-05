@@ -54,7 +54,8 @@ class LinuxBuild:
         if self.options.libc == "musl" and not self._modern:
             cflags.append('"-D__WORDSIZE=64"')
         if self._modern:
-            cflags.extend(['"-DSK_AVOID_SLOW_RASTER_PIPELINE_BLURS"', '"-DSK_ENABLE_LEGACY_SHADERCONTEXT"'])
+            cflags.extend(['"-DSK_AVOID_SLOW_RASTER_PIPELINE_BLURS"', '"-DSK_ENABLE_LEGACY_SHADERCONTEXT"',
+                           '"-DSK_USE_SAFE_INSET_FOR_TEXTURE_SAMPLING"'])
         return self._gn_text(
             [
                 'target_os = "linux"',

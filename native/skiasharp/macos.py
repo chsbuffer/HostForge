@@ -62,7 +62,8 @@ class MacosBuild:
         # native/macos/build.cake in the corresponding mono/SkiaSharp tag.
         cflags = ['"-DSKIA_C_DLL"', '"-DHAVE_ARC4RANDOM_BUF"', '"-stdlib=libc++"']
         if self._modern:
-            cflags.extend(['"-DSK_AVOID_SLOW_RASTER_PIPELINE_BLURS"', '"-DSK_ENABLE_LEGACY_SHADERCONTEXT"'])
+            cflags.extend(['"-DSK_AVOID_SLOW_RASTER_PIPELINE_BLURS"', '"-DSK_ENABLE_LEGACY_SHADERCONTEXT"',
+                           '"-DSK_USE_SAFE_INSET_FOR_TEXTURE_SAMPLING"'])
         return self._gn_text([
             *self._macos_common_args(),
             "skia_use_harfbuzz = false",
