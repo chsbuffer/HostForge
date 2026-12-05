@@ -66,6 +66,13 @@
   <Target Name="_ResolveAvaloniaLinkInputs">
     <PropertyGroup>
       <_AvaloniaHostRidIsWindows>$(AvaloniaHostRid.StartsWith('win'))</_AvaloniaHostRidIsWindows>
+      <!--
+        Clang compiles the x64 Skia, whose libjpeg and libpng recover from decode errors with longjmp. Remove this
+        and the long-jump assertion of LinkedTemplates_KeepTheGuardsOfTheOfficialHosts once the LLVM of
+        .github/actions/install-llvm has the fix for llvm/llvm-project#244137; the EmptyJpeg line of the test
+        program then shows whether the restored table is correct.
+      -->
+      <StaticHostGuardLongJmp Condition="'$(AvaloniaHostRid)' == 'win-x64'">false</StaticHostGuardLongJmp>
       <_AvaloniaNativeLibExtension Condition="'$(_AvaloniaHostRidIsWindows)' == 'True'">.lib</_AvaloniaNativeLibExtension>
       <_AvaloniaNativeLibExtension Condition="'$(_AvaloniaHostRidIsWindows)' != 'True'">.a</_AvaloniaNativeLibExtension>
       <GroupNativeLibraries Condition="'$(_AvaloniaHostRidIsWindows)' != 'True' and $(SkiaSharpVersion.StartsWith('4.'))">true</GroupNativeLibraries>

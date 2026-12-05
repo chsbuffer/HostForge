@@ -10,6 +10,7 @@ public static class PeGuardFlags
 {
     // winnt.h IMAGE_GUARD_* values.
     public const uint CfInstrumented = 0x00000100;
+    public const uint CfLongJumpTablePresent = 0x00010000;
     public const uint EHContinuationTablePresent = 0x00400000;
 
     // Offset of GuardFlags in IMAGE_LOAD_CONFIG_DIRECTORY64.

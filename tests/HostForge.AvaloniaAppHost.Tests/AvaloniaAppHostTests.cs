@@ -148,7 +148,11 @@ public class AvaloniaAppHostTests
                 PeGuardFlags.AssertSet(path, PeGuardFlags.CfInstrumented, "Control Flow Guard");
                 // The official hosts carry an EH continuation table on x64 only.
                 if (rid == "win-x64")
+                {
                     PeGuardFlags.AssertSet(path, PeGuardFlags.EHContinuationTablePresent, "the EH continuation table");
+                    // Clang misplaces long-jump targets of the x64 Skia, so the templates link without the table.
+                    PeGuardFlags.AssertClear(path, PeGuardFlags.CfLongJumpTablePresent, "a long-jump table");
+                }
             }
         }
     }
@@ -594,6 +598,7 @@ public class AvaloniaAppHostTests
         // SkiaSharp.Skottie, SceneGraph and Resources import libSkiaSharp themselves.
         AssertEx.Contains(output, "Skottie=True");
         AssertEx.Contains(output, "HarfBuzzLength=9");
+        AssertEx.Contains(output, "EmptyJpeg=InvalidInput");
         if (!expectPrelinked)
             return;
 

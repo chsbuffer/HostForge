@@ -36,7 +36,10 @@ On Windows only, the hardening and delay-load options (`/guard:*`, `/CETCOMPAT`,
 `<host>.linkflags` that the host libs record, so the relinked hosts match the official ones: on x64 they link
 with `/guard:ehcont`, which fails with `LNK1386` when a `NativeLibrary` has C++ exception handling but was not
 compiled with `/guard:ehcont`. Set `StaticHostGuardEHCont=false` to link such libraries without the EH
-continuation table.
+continuation table. Set `StaticHostGuardLongJmp=false` for x64 libraries that Clang 22 or later compiled with
+`/guard:cf` and that call `setjmp`: Clang places some of their long-jump targets one byte past the return address
+of `setjmp`, so Windows terminates the process at the `longjmp`. The hosts then link without the long-jump table,
+with Control Flow Guard still on for indirect calls.
 
 Linux (`StaticAppHost.Unix.targets`) links with `CppCompilerAndLinker` (`clang++`, or `g++` when `clang++` is not on
 `PATH`) and `LinkerFlavor` (`lld` by default), then strips debug information and unneeded symbols with

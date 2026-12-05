@@ -278,6 +278,7 @@ public class AvaloniaAppHostLinuxTests
         // SkiaSharp.Skottie, SceneGraph and Resources import libSkiaSharp themselves.
         AssertEx.Contains(output, "Skottie=True");
         AssertEx.Contains(output, "HarfBuzzLength=9");
+        AssertEx.Contains(output, "EmptyJpeg=InvalidInput");
         if (!expectPrelinked)
             return;
 

@@ -7,7 +7,7 @@
   ],
   "packages": {
     "ChsBuffer.Avalonia.AppHost": {
-      "12.0.7": {
+      "12.0.8": {
         "variant": "skia3",
         "inputs": {
           "runtimes": {
@@ -20,7 +20,7 @@
       }
     },
     "ChsBuffer.Avalonia.AppHost.Skia4": {
-      "12.0.7": {
+      "12.0.8": {
         "variant": "skia4",
         "inputs": {
           "runtimes": {
@@ -29,7 +29,7 @@
           },
           "skiasharp": {"version": "4.157.0", "skia-commit": "51cb594d773b5383a45065ea3c8cbec398ad2c36", "harfbuzz": "14.4.0.200"},
           "angle": {"version": "2.1.27548.20260419", "branch": "chromium/7802", "commit": "1ffb4e6262b07c3891f2b5fefb7bd81a37f92833"},
-          "build": "12.0.7"
+          "build": "12.0.8"
         }
       }
     },

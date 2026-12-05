@@ -70,6 +70,17 @@
       <_SingleFileHostUpstreamLinkFlags>$([System.Text.RegularExpressions.Regex]::Replace('$(_SingleFileHostUpstreamLinkFlags)', '(?i)[/-]guard:ehcont\S*', ''))</_SingleFileHostUpstreamLinkFlags>
     </PropertyGroup>
 
+    <!--
+      Clang 22 and later miscompute some long-jump targets of x64 code under /guard:cf (llvm/llvm-project#244137):
+      the target lands one byte past the setjmp return address, Windows rejects the longjmp, and the process
+      terminates. StaticHostGuardLongJmp=false links without the long-jump table; Control Flow Guard stays on for
+      indirect calls. It follows /guard:cf, which link.exe otherwise lets re-enable the table.
+    -->
+    <PropertyGroup Condition="'$(StaticHostGuardLongJmp)' == 'false'">
+      <_AppHostUpstreamLinkFlags>$(_AppHostUpstreamLinkFlags) /guard:nolongjmp</_AppHostUpstreamLinkFlags>
+      <_SingleFileHostUpstreamLinkFlags>$(_SingleFileHostUpstreamLinkFlags) /guard:nolongjmp</_SingleFileHostUpstreamLinkFlags>
+    </PropertyGroup>
+
     <PropertyGroup>
       <_AppHostLinkFlags>/DEPENDENTLOADFLAG:0x800 /DEBUG /DEBUGTYPE:CV,FIXUP /PDBCOMPRESS /STACK:0x180000 /MANIFEST:NO /INCREMENTAL:NO /OPT:REF /OPT:ICF /NODEFAULTLIB:libucrt.lib /DEFAULTLIB:ucrt.lib /subsystem:console $(_AppHostUpstreamLinkFlags) /LTCG </_AppHostLinkFlags>
       <_SingleFileHostLinkFlags>/DEPENDENTLOADFLAG:0x800 /DEBUG /DEBUGTYPE:CV,FIXUP /PDBCOMPRESS /STACK:0x180000 /MANIFEST:NO /INCREMENTAL:NO /OPT:REF /OPT:ICF /NODEFAULTLIB:libucrt.lib /DEFAULTLIB:ucrt.lib /subsystem:console $(_SingleFileHostUpstreamLinkFlags) /LTCG </_SingleFileHostLinkFlags>

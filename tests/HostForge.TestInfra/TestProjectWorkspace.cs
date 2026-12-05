@@ -241,6 +241,12 @@ public sealed class TestProjectWorkspace : IAsyncDisposable
                     animation?.Dispose();
                     Console.WriteLine($"Skottie={parsed}");
                 }
+                // A JPEG frame of height 0: libjpeg reports the error with longjmp, which the host must let through.
+                byte[] emptyJpeg = [0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x00, 0x00, 0x01, 0x03,
+                                    0x01, 0x11, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xFF, 0xD9];
+                using (var stream = new SkiaSharp.SKMemoryStream(emptyJpeg))
+                using (var codec = SkiaSharp.SKCodec.Create(stream, out SkiaSharp.SKCodecResult result))
+                    Console.WriteLine($"EmptyJpeg={result}");
                 Console.WriteLine($"RuntimeVersion={Environment.Version}");
                 string[] graphicsLibraries = ["libSkiaSharp", "libHarfBuzzSharp", "av_libglesv2"];
                 IEnumerable<string> loadedGraphicsLibraries = Process.GetCurrentProcess().Modules.Cast<ProcessModule>()
