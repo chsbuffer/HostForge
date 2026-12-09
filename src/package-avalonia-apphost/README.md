@@ -1,6 +1,6 @@
 # ChsBuffer.Avalonia.AppHost
 
-Prelinked Avalonia 12 apphost and single-file host templates for .NET 10 (10.0.15) and .NET 11 (11.0.0), with SkiaSharp, HarfBuzzSharp and, on Windows, ANGLE statically linked. Published applications need no separate copies of these native libraries.
+Prelinked Avalonia 12 apphost and single-file host templates for .NET 10 (10.0.16) and .NET 11 (11.0.1), with SkiaSharp, HarfBuzzSharp and, on Windows, ANGLE statically linked. Published applications need no separate copies of these native libraries.
 
 ## Packages
 
@@ -23,7 +23,7 @@ The templates replace the SDK host when a C# project that targets .NET 10 or .NE
 
 Other builds keep the SDK host and publish the dynamic libraries. Builds without a RuntimeIdentifier and projects that target an earlier .NET do so silently. `UseAppHost=false`, F# and Visual Basic projects, and RIDs without a template warn. `PublishAot=true` warns unless the project references a HostForge static graphics package such as `ChsBuffer.SkiaSharp.Static`, which links the libraries into the NativeAOT executable.
 
-The single-file host embeds the native .NET runtime it was built from (10.0.15 or 11.0.0), while the managed framework comes from the runtime pack chosen at publish time. The .NET SDK 11.0.100 selects exactly these runtime packs; with another SDK, set `RuntimeFrameworkVersion` to the template's version.
+The single-file host embeds the native .NET runtime it was built from (10.0.16 or 11.0.1), while the managed framework comes from the runtime pack chosen at publish time. The .NET SDK 11.0.101 selects exactly these runtime packs; with another SDK, set `RuntimeFrameworkVersion` to the template's version.
 
 ## MSBuild properties
 
