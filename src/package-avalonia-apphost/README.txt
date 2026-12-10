@@ -8,8 +8,8 @@ Supported template targets
 
 - Avalonia 12
 - SkiaSharp 3 (ChsBuffer.Avalonia.AppHost) or SkiaSharp 4 (ChsBuffer.Avalonia.AppHost.Skia4)
-- .NET 10.0 (runtime 10.0.15)
-- .NET 11.0 (runtime 11.0.0)
+- .NET 10.0 (runtime 10.0.16)
+- .NET 11.0 (runtime 11.0.1)
 - win-x64
 - win-arm64
 - linux-x64
