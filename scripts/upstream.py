@@ -1941,10 +1941,17 @@ def staged_files(group, root):
     return [*package_inputs.SOURCES, package_inputs.LOCK, SKIASHARP_BUILD, *DOC_FILES]
 
 
-# Package documentation that names the packaged versions; the package input groups keep it up to date.
-DOC_FILES = ("README.md", "src/package-angle-static/README.md", "src/package-apphost-static/README.md",
-             "src/package-avalonia-apphost/README.md", "src/package-avalonia-native-static/README.md",
-             "src/package-skiasharp-static/README.md", "src/package-static-graphics/README.md")
+# Package documentation that names the packaged versions; the package input groups keep it up to date. Listed
+# rather than globbed because scripts/upstream_pr.py allows exactly these files; tests/native/test_package_docs.py
+# checks that every README under src is listed.
+DOC_FILES = ("README.md", "src/StaticAppHost.README.md", "src/package-angle-static/README.md",
+             "src/package-apphost-static/README.md", "src/package-avalonia-apphost/README.Build.md",
+             "src/package-avalonia-apphost/README.linux-musl-arm64.md",
+             "src/package-avalonia-apphost/README.linux-musl-x64.md", "src/package-avalonia-apphost/README.linux-x64.md",
+             "src/package-avalonia-apphost/README.md", "src/package-avalonia-apphost/README.txt",
+             "src/package-avalonia-apphost/README.win-arm64.md", "src/package-avalonia-apphost/README.win-x64.md",
+             "src/package-avalonia-native-static/README.md", "src/package-skiasharp-static/README.md",
+             "src/package-static-graphics/README.md")
 
 
 def _mention_pattern(strings):
