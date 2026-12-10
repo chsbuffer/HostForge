@@ -72,5 +72,10 @@ class PackageDocumentationTests(unittest.TestCase):
         self.assertEqual([], found, "Give the package versions of Directory.Build.props in the package documentation "
                                     f"({', '.join(upstream.DOC_FILES)}):\n" + "\n".join(found))
 
+    def test_every_readme_under_src_is_documentation(self):
+        readmes = {path.relative_to(ROOT).as_posix() for path in (ROOT / "src").rglob("*README*") if path.is_file()}
+        self.assertEqual(set(), readmes - set(upstream.DOC_FILES),
+                         "Add these files to upstream.DOC_FILES and upstream_pr.PACKAGE_INPUT_FILES")
+
 if __name__ == "__main__":
     unittest.main()
