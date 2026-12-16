@@ -9,7 +9,7 @@ alongside Avalonia:
   <PublishAot>true</PublishAot>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+  <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
   <PackageReference Include="ChsBuffer.SkiaSharp.Static" Version="3.119.4.3" />
 </ItemGroup>
 ```
