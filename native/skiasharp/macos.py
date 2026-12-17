@@ -41,10 +41,7 @@ class MacosBuild:
 
     @property
     def _min_macos_version(self):
-        # Matches native/macos/build.cake of the SkiaSharp tag: 4.156 requires macOS 12.0.
-        if self._modern:
-            return "12.0"
-        return "10.13" if self._target_arch == "x64" else "11.0"
+        return "12.0" if self._modern else "11.0"
 
     def _macos_common_args(self):
         return [

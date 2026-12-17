@@ -1,7 +1,7 @@
 # SkiaSharp Conan recipe
 
 This Conan 2 recipe builds the SkiaSharp and HarfBuzzSharp static libraries for
-Windows, Linux glibc/musl and macOS x64/arm64. It supports the SkiaSharp versions
+Windows and Linux glibc/musl on x64 and arm64, and macOS on arm64. It supports the SkiaSharp versions
 in [`versions.json`](versions.json) (one SkiaSharp 3 and one SkiaSharp 4 version,
 each with its mono/skia commit, HarfBuzzSharp version and the commit of its
 mono/SkiaSharp tag) and deploys to `artifacts/skiasharp/<version>/<rid>/`. The deployer
@@ -45,7 +45,7 @@ task build-skiasharp RID=win-x64
 task pack-skia-static RID=win-x64
 ```
 
-On macOS, use `RID=osx-x64` or `RID=osx-arm64` with the same tasks.
+On macOS, use `RID=osx-arm64` with the same tasks.
 
 For Linux, build the matching cross image on an amd64 host. The sysroot directory
 is `x64` or `arm64`; the image supplies LLVM, target C++ runtimes and fontconfig. The

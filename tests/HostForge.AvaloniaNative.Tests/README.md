@@ -7,12 +7,12 @@ dynamic library filtering. Run on any supported development OS:
 dotnet test --project tests/HostForge.AvaloniaNative.Tests -c Release
 ```
 
-On macOS, first run `task build-avalonianative` and
-`task pack-avalonianative RID=osx-arm64` (use `RID=osx-x64` for both on Intel). The native test publishes
+On macOS arm64, first run `task build-avalonianative` and
+`task pack-avalonianative RID=osx-arm64`. The native test publishes
 and runs a window that renders system, Chinese and emoji text. Other hosts skip
-this execution test. Results are saved under `artifacts/avalonianative-smoke/<rid>/`.
+this execution test. Results are saved under `artifacts/avalonianative-smoke/osx-arm64/`.
 
-To include static Skia, pack the Skia RID (`task pack-skia-static RID=<rid>`), then
+To include static Skia, pack the Skia RID (`task pack-skia-static RID=osx-arm64`), then
 publish `Smoke/AvaloniaNativeSmoke.csproj` with `-p:SmokeUseStaticSkia=true`. Add
 `-p:SkiaSharpVersion=<version>` with the version in `native/skiasharp/versions.json`
 that was packed (`SKIASHARP_VERSION`) when it is not the default. NuGet does not extract

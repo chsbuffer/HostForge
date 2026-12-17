@@ -10,8 +10,7 @@ def deploy(graph, output_folder, **kwargs):
     if len(packages) != 1:
         raise ConanException("Expected exactly one avalonianative dependency")
     package = packages[0]
-    arch = {"x86_64": "x64", "armv8": "arm64"}[str(package.settings.arch)]
-    parts = (str(package.ref.version), f"osx-{arch}")
+    parts = (str(package.ref.version), "osx-arm64")
     if not all(re.fullmatch(r"[A-Za-z0-9][\w.+-]*", part) for part in parts):
         raise ConanException(f"Unexpected AvaloniaNative deploy directory: {parts}")
     destination = os.path.join(output_folder, *parts)

@@ -17,17 +17,10 @@ concurrency:
 # Keep the job graph below in sync with the Mermaid workflow diagram in DEVELOPMENT.md.
 jobs:
   build-avalonianative-macos:
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - rid: osx-arm64
-            runner: macos-15
-          - rid: osx-x64
-            runner: macos-15-intel
     env:
+      TARGET_RID: osx-arm64
       CONAN_HOME: ${{ github.workspace }}/build/conan
       DEVELOPER_DIR: /Applications/Xcode_26.0.1.app/Contents/Developer
     steps:
@@ -43,33 +36,27 @@ jobs:
         id: versions
         run: python scripts/repo_versions.py --github-output
       - name: Verify Xcode and host architecture
-        env:
-          TARGET_RID: ${{ matrix.rid }}
         run: |
           xcodebuild -version
           xcrun --show-sdk-version
           uname -sm
           system_profiler SPDisplaysDataType
-          if [[ "$TARGET_RID" == osx-arm64 ]]; then
-            test "$(uname -m)" = arm64
-          else
-            test "$(uname -m)" = x86_64
-          fi
+          test "$(uname -m)" = arm64
       - uses: ./.github/actions/native-cache
         id: native-cache
         with:
           component: avalonianative
           version: ${{ steps.versions.outputs.avalonia-native }}
-          rid: ${{ matrix.rid }}
-          path: artifacts/avalonianative/${{ steps.versions.outputs.avalonia-native }}/${{ matrix.rid }}
+          rid: ${{ env.TARGET_RID }}
+          path: artifacts/avalonianative/${{ steps.versions.outputs.avalonia-native }}/${{ env.TARGET_RID }}
           compiler-cache-size: 32M
           compiler: ccache
       - name: Build AvaloniaNative from source
         if: steps.native-cache.outputs.cache-hit != 'true'
-        run: python scripts/build-with-cache.py task build-avalonianative RID=${{ matrix.rid }} AVALONIA_VERSION=${{ steps.versions.outputs.avalonia-native }}
+        run: python scripts/build-with-cache.py task build-avalonianative RID=${{ env.TARGET_RID }} AVALONIA_VERSION=${{ steps.versions.outputs.avalonia-native }}
       - name: Pack AvaloniaNative
         id: pack
-        run: task pack-avalonianative RID=${{ matrix.rid }} AVALONIA_VERSION=${{ steps.versions.outputs.avalonia-native }}
+        run: task pack-avalonianative RID=${{ env.TARGET_RID }} AVALONIA_VERSION=${{ steps.versions.outputs.avalonia-native }}
       - name: Enforce NuGet size limit
         run: |
           python3 - <<'PY'
@@ -85,8 +72,8 @@ jobs:
         if: always() && steps.pack.outcome == 'success'
         with:
           compression-level: 0
-          name: nuget-native-avalonianative-${{ steps.versions.outputs.avalonia-native }}-${{ matrix.rid }}
-          path: artifacts/packages/Release/ChsBuffer.Avalonia.Native.Static.${{ matrix.rid }}.*.nupkg
+          name: nuget-native-avalonianative-${{ steps.versions.outputs.avalonia-native }}-${{ env.TARGET_RID }}
+          path: artifacts/packages/Release/ChsBuffer.Avalonia.Native.Static.${{ env.TARGET_RID }}.*.nupkg
           overwrite: true
           if-no-files-found: error
           retention-days: 14
@@ -100,11 +87,6 @@ jobs:
       # [0] is the Skia 3 line and [1] the Skia 4 line.
       versions: ${{ steps.versions.outputs.skiasharp-lines }}
       angle: ${{ steps.versions.outputs.angle }}
-      macos: >-
-        [
-          {"rid": "osx-x64", "runner": "macos-15-intel"},
-          {"rid": "osx-arm64", "runner": "macos-15"}
-        ]
       windows: >-
         [
           "win-x64",
@@ -118,7 +100,6 @@ jobs:
           {"rid": "linux-arm64", "runner": "ubuntu-24.04-arm"},
           {"rid": "linux-musl-x64", "runner": "ubuntu-24.04"},
           {"rid": "linux-musl-arm64", "runner": "ubuntu-24.04-arm"},
-          {"rid": "osx-x64", "runner": "macos-15-intel"},
           {"rid": "osx-arm64", "runner": "macos-15"}
         ]
       linux-cross-targets: >-
@@ -517,14 +498,14 @@ jobs:
 
   build-skia-macos:
     needs: plan-all
-    runs-on: ${{ matrix.target.runner }}
+    runs-on: macos-15
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         version: ${{ fromJSON(needs.plan-all.outputs.versions) }}
-        target: ${{ fromJSON(needs.plan-all.outputs.macos) }}
     env:
+      TARGET_RID: osx-arm64
       DEVELOPER_DIR: /Applications/Xcode_26.0.1.app/Contents/Developer
       CONAN_HOME: ${{ github.workspace }}/build/conan
     steps:
@@ -534,8 +515,8 @@ jobs:
         with:
           component: skiasharp
           version: ${{ matrix.version }}
-          rid: ${{ matrix.target.rid }}
-          path: artifacts/skiasharp/${{ matrix.version }}/${{ matrix.target.rid }}
+          rid: ${{ env.TARGET_RID }}
+          path: artifacts/skiasharp/${{ matrix.version }}/${{ env.TARGET_RID }}
           compiler-cache-size: 64M
           compiler: sccache
       - uses: ./.github/actions/install-uv
@@ -544,28 +525,28 @@ jobs:
         if: steps.native-cache.outputs.cache-hit != 'true'
       - name: Build static SkiaSharp and HarfBuzzSharp with GN
         if: steps.native-cache.outputs.cache-hit != 'true'
-        run: python scripts/build-with-cache.py task build-skiasharp RID=${{ matrix.target.rid }} SKIASHARP_VERSION=${{ matrix.version }} JOBS=4
+        run: python scripts/build-with-cache.py task build-skiasharp RID=${{ env.TARGET_RID }} SKIASHARP_VERSION=${{ matrix.version }} JOBS=4
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 11.0.x
       - name: Pack RID package
-        run: dotnet pack src/package-skiasharp-static/SkiaSharp.Static.csproj -c Release -p:AvaloniaHostRid=${{ matrix.target.rid }} -p:SkiaSharpVersion=${{ matrix.version }}
+        run: dotnet pack src/package-skiasharp-static/SkiaSharp.Static.csproj -c Release -p:AvaloniaHostRid=${{ env.TARGET_RID }} -p:SkiaSharpVersion=${{ matrix.version }}
       - name: Publish, run and audit Mach-O NativeAOT
         env:
-          HOSTFORGE_NATIVE_RID: ${{ matrix.target.rid }}
+          HOSTFORGE_NATIVE_RID: ${{ env.TARGET_RID }}
           HOSTFORGE_SKIA_VERSION: ${{ matrix.version }}
           HOSTFORGE_CHECK_ANGLE: 'false'
         run: dotnet test --project tests/HostForge.NativeAot.Tests/HostForge.NativeAot.Tests.csproj -c Release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           compression-level: 0
-          name: nuget-native-skia-${{ matrix.version }}-${{ matrix.target.rid }}
+          name: nuget-native-skia-${{ matrix.version }}-${{ env.TARGET_RID }}
           path: artifacts/packages/Release/*.nupkg
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: native-skia-${{ matrix.version }}-${{ matrix.target.rid }}
+          name: native-skia-${{ matrix.version }}-${{ env.TARGET_RID }}
           path: artifacts/skiasharp
           if-no-files-found: error
           retention-days: 7

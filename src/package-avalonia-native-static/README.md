@@ -1,8 +1,7 @@
 # ChsBuffer.Avalonia.Native.Static
 
-Statically link AvaloniaNative into a macOS NativeAOT application. The meta package
-includes both `osx-x64` and `osx-arm64`; use the corresponding RID package to
-restore only one architecture.
+Statically link AvaloniaNative into a macOS arm64 NativeAOT application. The meta
+package references `ChsBuffer.Avalonia.Native.Static.osx-arm64` at the same version.
 
 ```xml
 <PropertyGroup>
@@ -14,10 +13,10 @@ restore only one architecture.
 </ItemGroup>
 ```
 
-Publish on macOS with `dotnet publish -c Release -r osx-arm64` (or `osx-x64`).
+Publish on macOS with `dotnet publish -c Release -r osx-arm64`.
 Keep `AvaloniaNativePlatformOptions.AvaloniaNativeLibraryPath` unset: that option
 explicitly requests dynamic loading and bypasses Avalonia's default P/Invoke.
-Builds without NativeAOT or without a macOS RID load `libAvaloniaNative.dylib` as
+Builds without NativeAOT or without the `osx-arm64` RID load `libAvaloniaNative.dylib` as
 usual.
 
 The restored `Avalonia` and `Avalonia.Native` versions must be exactly 12.2.2

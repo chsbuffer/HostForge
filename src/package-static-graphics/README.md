@@ -26,10 +26,10 @@ dependencies. No additional graphics package references are required. Only the
 matching RID contributes native inputs.
 ANGLE applies to Windows; Avalonia.Native applies to macOS.
 
-SkiaSharp 3.119.4 and 4.159.0 each include eight RIDs: `win-x64`, `win-arm64`,
-`linux-x64`, `linux-arm64`, `linux-musl-x64`, `linux-musl-arm64`, `osx-x64` and
-`osx-arm64`. ANGLE includes both Windows RIDs; Avalonia.Native 12.2.2 includes
-both macOS RIDs. Meta packages require the exact matching RID package versions.
+SkiaSharp 3.119.4 and 4.159.0 each support `win-x64`, `win-arm64`, `linux-x64`,
+`linux-arm64`, `linux-musl-x64`, `linux-musl-arm64` and `osx-arm64`. ANGLE supports
+both Windows RIDs. Avalonia.Native 12.2.2 supports `osx-arm64`.
+Meta packages require the exact matching RID package versions.
 
 All packages share the same build integration and error codes:
 

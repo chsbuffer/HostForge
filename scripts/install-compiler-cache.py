@@ -12,7 +12,6 @@ PACKAGES = {
     ("Windows", "AMD64"): ("x86_64-pc-windows-msvc", "1a63c1be2beab3f04d27e4cc145443e092e02d3dd83a51030989829d7023091b"),
     ("Linux", "x86_64"): ("x86_64-unknown-linux-musl", "45f1447fbe231e3037bde351ef70677dd212216c8d62ae7ca409fecc4d6acc89"),
     ("Darwin", "arm64"): ("aarch64-apple-darwin", "308184519b646f5125289e8515b36f6ca65a13a041923994aebe702348674e8e"),
-    ("Darwin", "x86_64"): ("x86_64-apple-darwin", "1dade83cc49eeb42337565eccd534b05982820a8e44b851bd7937467a18c7aef"),
 }
 
 if __name__ == "__main__":

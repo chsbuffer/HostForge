@@ -59,6 +59,8 @@ class SkiaSharpConan(WindowsBuild, LinuxBuild, MacosBuild, ConanFile):
             raise ConanInvalidConfiguration(f"Unsupported SkiaSharp version: {self.version}")
         if str(self.settings.os) not in ("Windows", "Linux", "Macos"):
             raise ConanInvalidConfiguration("This recipe supports Windows, Linux and macOS")
+        if self.settings.os == "Macos" and self.settings.arch != "armv8":
+            raise ConanInvalidConfiguration("SkiaSharp on macOS requires arm64")
         if str(self.settings.arch) not in self._arch:
             raise ConanInvalidConfiguration("Only x64 and arm64 are supported")
 

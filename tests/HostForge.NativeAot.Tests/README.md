@@ -35,5 +35,5 @@ tests of the meta packages are skipped.
 
 Run musl targets inside Alpine. `ROOTFS_DIR` selects the matching Linux sysroot
 and enables ABI version checks. `HOSTFORGE_NATIVE_RUNNER` can name an executable
-wrapper for cross-architecture execution; macOS x64 on Apple Silicon needs Rosetta.
+wrapper for cross-architecture execution.
 Renderer smoke commands are in the [sample README](../../samples/avalonia-nativeaot-smoke/README.md).

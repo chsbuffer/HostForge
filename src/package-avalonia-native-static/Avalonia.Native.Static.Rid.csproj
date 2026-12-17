@@ -13,7 +13,7 @@
     <None Include="../HostForge.StaticGraphics.targets" Pack="true" PackagePath="build/" />
   </ItemGroup>
   <Target Name="_PrepareAvaloniaNativePackage" BeforeTargets="_GetPackageFiles">
-    <Error Condition="'$(AvaloniaNativeRid)' != 'osx-x64' and '$(AvaloniaNativeRid)' != 'osx-arm64'" Text="AvaloniaNativeRid must be osx-x64 or osx-arm64." />
+    <Error Condition="'$(AvaloniaNativeRid)' != 'osx-arm64'" Text="AvaloniaNativeRid must be osx-arm64." />
     <Error Condition="!Exists('$(_AvaloniaNativeDir)/libAvaloniaNative.a') or !Exists('$(_AvaloniaNativeDir)/manifest.json') or !Exists('$(_AvaloniaNativeDir)/licenses/licence.md')" Text="Build the AvaloniaNative payload first: $(_AvaloniaNativeDir)" />
     <ReadLinesFromFile File="buildTransitive/Avalonia.Native.Static.targets.in">
       <Output TaskParameter="Lines" ItemName="_AvaloniaNativeTemplate" />

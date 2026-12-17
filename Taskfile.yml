@@ -75,7 +75,7 @@ tasks:
   build-skiasharp:
     desc: Build SkiaSharp + HarfBuzz (SKIASHARP_VERSION=<version in native/skiasharp/versions.json>, RID=<supported RID>, ARCH=x64|arm64, SYSROOT=…)
     vars:
-      ARCH: '{{.ARCH | default "x64"}}'
+      ARCH: '{{if .ARCH}}{{.ARCH}}{{else if eq OS "darwin"}}arm64{{else}}x64{{end}}'
       RID: '{{.RID | default ""}}'
       SKIASHARP_VERSION:
         sh: '{{if .SKIASHARP_VERSION}}echo {{.SKIASHARP_VERSION}}{{else}}uv run python scripts/repo_versions.py --get skiasharp{{end}}'
@@ -95,22 +95,24 @@ tasks:
   _skiasharp-macos:
     internal: true
     platforms: [darwin]
+    preconditions:
+      - sh: test "$(uname -m)" = arm64
+        msg: This build requires macOS arm64.
     vars:
-      TARGET_ARCH: '{{if .RID}}{{trimPrefix "osx-" .RID}}{{else}}{{.ARCH}}{{end}}'
-      HOST_ARCH: '{{if eq ARCH "arm64"}}arm64{{else}}x64{{end}}'
+      TARGET_RID: '{{.RID | default (printf "osx-%s" .ARCH)}}'
       CLANG_VERSION:
         sh: clang -dumpversion
     requires:
       vars:
-        - name: TARGET_ARCH
-          enum: [x64, arm64]
+        - name: TARGET_RID
+          enum: [osx-arm64]
         - SKIASHARP_VERSION
     cmds:
       - uv run conan export native/skiasharp --version={{.SKIASHARP_VERSION}}
       - >-
         uv run conan install --requires="skiasharp/{{.SKIASHARP_VERSION}}" --build=missing --no-remote --envs-generation=false
-        -pr:b=native/skiasharp/profiles/macos-{{.HOST_ARCH}}
-        -pr:h=native/skiasharp/profiles/macos-{{.TARGET_ARCH}}
+        -pr:b=native/skiasharp/profiles/macos-arm64
+        -pr:h=native/skiasharp/profiles/macos-arm64
         -s:b compiler.version={{index (splitList "." .CLANG_VERSION) 0}}
         -s:h compiler.version={{index (splitList "." .CLANG_VERSION) 0}}
         -s:h compiler.cppstd={{if lt (atoi (first (splitList "." .SKIASHARP_VERSION))) 4}}17{{else}}20{{end}}
@@ -184,34 +186,34 @@ tasks:
         --deployer-folder=artifacts/angle
 
   build-avalonianative:
-    desc: Build and deploy AvaloniaNative (macOS, RID=osx-x64|osx-arm64, AVALONIA_VERSION=<version in native/avalonianative/conandata.yml>)
+    desc: Build and deploy AvaloniaNative (macOS, RID=osx-arm64, AVALONIA_VERSION=<version in native/avalonianative/conandata.yml>)
     platforms: [darwin]
+    preconditions:
+      - sh: test "$(uname -m)" = arm64
+        msg: This build requires macOS arm64.
     vars:
       RID: '{{.RID | default "osx-arm64"}}'
-      BUILD_ARCH:
-        sh: uname -m
-      BUILD_RID: '{{if eq .BUILD_ARCH "arm64"}}osx-arm64{{else}}osx-x64{{end}}'
       AVALONIA_VERSION:
         sh: '{{if .AVALONIA_VERSION}}echo {{.AVALONIA_VERSION}}{{else}}uv run python scripts/repo_versions.py --get avalonia-native{{end}}'
     requires:
       vars:
         - name: RID
-          enum: [osx-x64, osx-arm64]
+          enum: [osx-arm64]
     cmds:
       - uv run conan export native/avalonianative --version={{.AVALONIA_VERSION}}
       - >-
         uv run conan install --requires="avalonianative/{{.AVALONIA_VERSION}}" --build=missing --no-remote --envs-generation=false
-        -pr:b=native/avalonianative/profiles/{{.BUILD_RID}}
+        -pr:b=native/avalonianative/profiles/{{.RID}}
         -pr:h=native/avalonianative/profiles/{{.RID}}
         --deployer=native/avalonianative/deploy.py
         --deployer-folder=artifacts/avalonianative
 
   pack-avalonianative:
-    desc: Pack one AvaloniaNative RID (RID=osx-x64|osx-arm64, AVALONIA_VERSION defaults to AvaloniaNativeVersion in Directory.Build.props)
+    desc: Pack one AvaloniaNative RID (RID=osx-arm64, AVALONIA_VERSION defaults to AvaloniaNativeVersion in Directory.Build.props)
     requires:
       vars:
         - name: RID
-          enum: [osx-x64, osx-arm64]
+          enum: [osx-arm64]
     cmds:
       - >-
         dotnet pack src/package-avalonia-native-static/Avalonia.Native.Static.Rid.csproj -c Release
@@ -219,7 +221,7 @@ tasks:
         -v:{{.VERBOSITY}}
 
   pack-avalonianative-meta:
-    desc: Pack the AvaloniaNative meta package (requires both RID packages)
+    desc: Pack the AvaloniaNative meta package (requires the osx-arm64 package)
     cmds:
       - >-
         dotnet pack src/package-static-graphics/StaticGraphics.csproj -c Release -p:StaticGraphicsComponent=Avalonia.Native
@@ -345,7 +347,7 @@ tasks:
     requires:
       vars:
         - name: RID
-          enum: [win-x64, win-arm64, linux-x64, linux-arm64, linux-musl-x64, linux-musl-arm64, osx-x64, osx-arm64]
+          enum: [win-x64, win-arm64, linux-x64, linux-arm64, linux-musl-x64, linux-musl-arm64, osx-arm64]
     cmds:
       - >-
         dotnet pack src/package-skiasharp-static/SkiaSharp.Static.csproj
