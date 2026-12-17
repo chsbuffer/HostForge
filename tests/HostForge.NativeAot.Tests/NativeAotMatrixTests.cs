@@ -268,9 +268,9 @@ public class NativeAotMatrixTests
         {
             Span<byte> header = stackalloc byte[8];
             stream.ReadExactly(header);
-            uint cpu = TargetArchitecture == Architecture.Arm64 ? 0x0100000cu : 0x01000007u;
-            if (BinaryPrimitives.ReadUInt32LittleEndian(header) != 0xfeedfacfu || BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(4)) != cpu)
-                throw new InvalidOperationException($"The NativeAOT executable is not {TargetArchitecture} Mach-O.");
+            const uint cpuTypeArm64 = 0x0100000cu;
+            if (BinaryPrimitives.ReadUInt32LittleEndian(header) != 0xfeedfacfu || BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(4)) != cpuTypeArm64)
+                throw new InvalidOperationException("The NativeAOT executable is not arm64 Mach-O.");
         }
         else
         {
@@ -315,15 +315,12 @@ public class NativeAotMatrixTests
         string[] archives = Directory.GetFiles(nativeRoot, "*.a");
         if (archives.Length == 0)
             throw new InvalidOperationException("No macOS static archives were restored.");
-        string expectedArch = TargetArchitecture == Architecture.Arm64 ? "arm64" : "x86_64";
-        // SkiaSharp 4.156 targets macOS 12.0 on both architectures (native/macos/build.cake upstream).
-        Version deploymentTarget = SkiaVersion.StartsWith("4.", StringComparison.Ordinal) ? new Version(12, 0)
-            : TargetArchitecture == Architecture.Arm64 ? new Version(11, 0) : new Version(10, 13);
+        Version deploymentTarget = SkiaVersion.StartsWith("4.", StringComparison.Ordinal) ? new Version(12, 0) : new Version(11, 0);
         foreach (string file in archives.Append(executable))
         {
             CommandResult lipo = await CommandRunner.RunAsync("lipo", $"-info \"{file}\"", workspace);
             AssertEx.Success(lipo, "Mach-O architecture audit");
-            if (!lipo.StandardOutput.TrimEnd().EndsWith($"architecture: {expectedArch}", StringComparison.Ordinal))
+            if (!lipo.StandardOutput.TrimEnd().EndsWith("architecture: arm64", StringComparison.Ordinal))
                 throw new InvalidOperationException($"Unexpected Mach-O architecture: {lipo.StandardOutput}");
             CommandResult otool = await CommandRunner.RunAsync("otool", $"-l \"{file}\"", workspace);
             AssertEx.Success(otool, "Mach-O deployment target audit");

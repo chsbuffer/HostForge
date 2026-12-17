@@ -28,8 +28,8 @@ class AvaloniaNativeConan(ConanFile):
     def validate(self):
         if str(self.version) not in self.conan_data["sources"]:
             raise ConanInvalidConfiguration(f"Unsupported Avalonia version: {self.version}")
-        if self.settings.os != "Macos" or str(self.settings.arch) not in ("x86_64", "armv8"):
-            raise ConanInvalidConfiguration("AvaloniaNative requires macOS x64 or arm64")
+        if self.settings.os != "Macos" or self.settings.arch != "armv8":
+            raise ConanInvalidConfiguration("AvaloniaNative requires macOS arm64")
         if self.settings.build_type != "Release":
             raise ConanInvalidConfiguration("The NuGet payload requires a Release build")
 
@@ -37,10 +37,6 @@ class AvaloniaNativeConan(ConanFile):
         source = self.conan_data["sources"][str(self.version)]
         get(self, source["url"], filename=f"avalonia-{self.version}.tar.gz", sha256=source["sha256"], strip_root=True)
         # Avalonia's native target has no submodule dependencies, so the GitHub archive (which omits submodules) is enough.
-
-    @property
-    def _apple_arch(self):
-        return "arm64" if self.settings.arch == "armv8" else "x86_64"
 
     def build(self):
         root = Path(self.build_folder)
@@ -59,7 +55,7 @@ class AvaloniaNativeConan(ConanFile):
             "EXECUTABLE_PREFIX=lib", "EXECUTABLE_EXTENSION=a", "PRODUCT_NAME=AvaloniaNative",
             "CLANG_ENABLE_MODULES=YES", "GCC_GENERATE_DEBUGGING_SYMBOLS=NO",
             "DEBUG_INFORMATION_FORMAT=", "LLVM_LTO=NO", "MACOSX_DEPLOYMENT_TARGET=12.0",
-            f"ARCHS={self._apple_arch}", f"CONFIGURATION_BUILD_DIR={root / 'out'}",
+            "ARCHS=arm64", f"CONFIGURATION_BUILD_DIR={root / 'out'}",
             f"OBJROOT={root / 'obj'}", f"HEADER_SEARCH_PATHS={native / 'inc'}",
         ]
         if wrapper := os.environ.get("HOSTFORGE_COMPILER_CACHE"):
@@ -77,15 +73,15 @@ class AvaloniaNativeConan(ConanFile):
         archive = root / "out/libAvaloniaNative.a"
         if not archive.is_file():
             raise ConanException("Xcode did not produce libAvaloniaNative.a")
-        if self._capture(["xcrun", "lipo", "-archs", str(archive)]) != self._apple_arch:
-            raise ConanException("Archive must contain exactly the requested architecture")
+        if self._capture(["xcrun", "lipo", "-archs", str(archive)]) != "arm64":
+            raise ConanException("Archive must contain only arm64")
         symbols = self._capture(["xcrun", "nm", "-gU", str(archive)])
         if "_CreateAvaloniaNative" not in symbols:
             raise ConanException("Archive is missing CreateAvaloniaNative")
         manifest = {
             "upstreamVersion": str(self.version),
             "sourceCommit": self.conan_data["sources"][str(self.version)]["commit"],
-            "rid": "osx-arm64" if self.settings.arch == "armv8" else "osx-x64",
+            "rid": "osx-arm64",
             "deploymentTarget": "12.0", "xcode": self._capture(["xcodebuild", "-version"]),
             "sdk": self._capture(["xcrun", "--show-sdk-version"]),
             "buildSettings": settings[:12],

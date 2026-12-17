@@ -54,7 +54,7 @@ Windows 构建环境：
 
 Linux 与官方 .NET 构建一样交叉编译：在 Azure Linux amd64 容器中，用容器自带的 LLVM（Clang / LLD）面向 `/crossrootfs/<arch>` 中的目标 rootfs 编译和链接，.NET Host、SkiaSharp 和 HarfBuzzSharp 因此使用同一 ABI 基线。glibc RID 的 rootfs 为 Ubuntu 18.04，产物与官方运行时一样只要求 glibc 2.27；musl RID 的 rootfs 为 Alpine。HostLibs 与 Avalonia 模板使用 `versions.json` 记录的官方构建容器，SkiaSharp 使用 `native/skiasharp/*.Dockerfile` 中以 digest 固定的同类镜像。Linux 的原生库构建、Avalonia 模板链接和 Static AppHost 矩阵在容器中进行，需要 Docker 或 Podman。
 
-macOS 的 SkiaSharp 构建需要 Command Line Tools；AvaloniaNative 构建需要完整的 Xcode 26.0.1，以及满足 Avalonia 源码 `global.json` 的 .NET 10 SDK（10.0.201 及以上）。
+macOS 仅支持 arm64。SkiaSharp 构建需要 Command Line Tools；AvaloniaNative 构建需要完整的 Xcode 26.0.1，以及满足 Avalonia 源码 `global.json` 的 .NET 10 SDK（10.0.201 及以上）。
 
 ## 上游源码
 
@@ -77,12 +77,12 @@ recipe 只稀疏检出 VMR 的 `src/runtime`，并关闭构建期依赖的 NuGet
 | 命令 | 作用 |
 | --- | --- |
 | `build-hostlibs` | 构建 .NET AppHost / SingleFileHost 静态库；`HOSTLIBS_VERSION` 取 `native/hostlibs/versions.json` 中的运行时版本，默认为 `HostLibsTargetFramework` 对应的运行时；Linux 的 `RID` 为 `linux-x64`（默认）、`linux-musl-x64` 或 `linux-musl-arm64`；`JOBS` 控制 Ninja 并发 |
-| `build-skiasharp` | 构建 SkiaSharp / HarfBuzzSharp 静态库；`SKIASHARP_VERSION` 取 `native/skiasharp/versions.json` 中的版本，默认为 `Directory.Build.props` 的 `SkiaSharpVersion`；`RID`、`SYSROOT`、`JOBS` 可选；macOS 支持 `RID=osx-x64\|osx-arm64`，使用 CLT + GN，最多 4 并发 |
+| `build-skiasharp` | 构建 SkiaSharp / HarfBuzzSharp 静态库；`SKIASHARP_VERSION` 取 `native/skiasharp/versions.json` 中的版本，默认为 `Directory.Build.props` 的 `SkiaSharpVersion`；`RID`、`SYSROOT`、`JOBS` 可选；macOS 支持 `RID=osx-arm64`，使用 CLT + GN，最多 4 并发 |
 | `pack-graphics-meta` | 打包 SkiaSharp / Angle / Avalonia.Native 元包（依赖该组件全部支持 RID） |
 | `build-angle` | 构建 Windows x64 / arm64 ANGLE 静态库 |
-| `build-avalonianative` | 用 Xcode 26.0.1 构建 macOS AvaloniaNative（`RID=osx-x64\|osx-arm64`；`AVALONIA_VERSION` 默认为 `AvaloniaNativeVersion`） |
-| `pack-avalonianative` | 打包单个 AvaloniaNative RID；包版本由 `Directory.Build.props` 配置 |
-| `pack-avalonianative-meta` | 打包精确依赖两个 macOS RID 包的 AvaloniaNative 元包 |
+| `build-avalonianative` | 用 Xcode 26.0.1 构建 macOS AvaloniaNative（`RID=osx-arm64`；`AVALONIA_VERSION` 默认为 `AvaloniaNativeVersion`） |
+| `pack-avalonianative` | 打包 AvaloniaNative 的 `osx-arm64` 包；包版本由 `Directory.Build.props` 配置 |
+| `pack-avalonianative-meta` | 打包精确依赖 `osx-arm64` 包的 AvaloniaNative 元包 |
 | `test-avalonianative` | 验证版本与 AOT/RID 门控；macOS 上发布并运行窗口和字体测试 |
 | `matrix` | 运行 Static AppHost 与 NativeAOT 集成矩阵 |
 | `matrix-nativeaot` | 按 .NET SDK 的 RID 与 `SKIASHARP_VERSION` 打包静态图形库，并以同一 RID 与版本验证 NativeAOT 发布与运行 |
@@ -99,7 +99,7 @@ recipe 只稀疏检出 VMR 的 `src/runtime`，并关闭构建期依赖的 NuGet
 | `upstream-apply` | 按组更新上游版本及包输入锁（默认 `inputs` 组） |
 | `upstream-lock` | 把当前包版本写入 `package-inputs.lock.json` |
 
-运行 `task --list` 可查看任务；通过 `NAME=value` 传入目标平台、RID 或打包模式。构建任务接受 `ARCH=x64|arm64`（Linux 的 `build-hostlibs` 由 `RID` 选择目标）；Windows 的 `build-hostlibs` 另接受 `PGO=True|False`（区分大小写），Linux 的 HostLibs 与官方 Linux 运行时一样只以 PGO 构建，传入 `True` 以外的 `PGO` 会报错；Linux 构建还需通过 `SYSROOT` 或环境变量 `ROOTFS_DIR` 指定目标 rootfs。
+运行 `task --list` 可查看任务；通过 `NAME=value` 传入目标平台、RID 或打包模式。Windows 和 Linux 构建任务接受 `ARCH=x64|arm64`（Linux 的 `build-hostlibs` 由 `RID` 选择目标）；Windows 的 `build-hostlibs` 另接受 `PGO=True|False`（区分大小写），Linux 的 HostLibs 与官方 Linux 运行时一样只以 PGO 构建，传入 `True` 以外的 `PGO` 会报错；Linux 构建还需通过 `SYSROOT` 或环境变量 `ROOTFS_DIR` 指定目标 rootfs。
 
 ## Windows 构建
 
@@ -312,7 +312,7 @@ flowchart LR
     NP --> NLC["build-skia-linux-cross<br/>arm64 / musl-x64 / musl-arm64"]
     NP --> NLCT["test-skia-linux-cross<br/>native ARM64 / Alpine AOT"]
     NLC --> NLCT
-    NP --> NM["build-skia-macos<br/>Skia 3/4 × osx-x64/arm64"]
+    NP --> NM["build-skia-macos<br/>Skia 3/4 × osx-arm64"]
     NP --> NMP["pack-all<br/>3 meta packages"]
     NP --> NWAT
     NW --> NWAT["test-skia-windows-arm64<br/>native Windows ARM64 AOT"]
@@ -323,7 +323,7 @@ flowchart LR
     NM --> NMP
     NP --> WA
     WA --> NMP
-    NP --> NMT["test-all<br/>Skia 3/4 × 8 RIDs / static renderers"]
+    NP --> NMT["test-all<br/>Skia 3/4 × 7 RIDs / static renderers"]
     NMP --> NMT
     NP --> WLA
     NP --> WLA4
@@ -422,16 +422,16 @@ flowchart LR
 
 | Job | 执行平台 | 主要输出 |
 | --- | --- | --- |
-| `plan-all` | Linux | 读取规范文件中的版本；`tests/native`（缓存键、版本一致性、版本字面量、包输入锁、包文档版本、上游脚本、原生 recipe 逻辑）；与 `main` 首父历史中的包输入锁比对；两个 SkiaSharp 版本与完整 8 RID 矩阵 |
+| `plan-all` | Linux | 读取规范文件中的版本；`tests/native`（缓存键、版本一致性、版本字面量、包输入锁、包文档版本、上游脚本、原生 recipe 逻辑）；与 `main` 首父历史中的包输入锁比对；两个 SkiaSharp 版本与完整 7 RID 矩阵 |
 | `build-skia-windows` | Windows x64 | 两个版本 × 两种架构的静态库、RID 包，以及 x64 AOT / 版本保护 |
 | `test-skia-windows-arm64` | Windows 11 ARM64 | ARM64 NativeAOT 原生发布、实际运行与架构审计 |
 | `build-skia-linux` | Linux | 固定 LLVM 20 / bionic sysroot 静态库、RID 包、AOT 运行及 ABI 审计、非 AOT 运行 |
 | `build-skia-linux-cross` | Linux x64 | linux-arm64 / musl-x64 / musl-arm64 × 两版本的静态库、RID 包及固定目标 sysroot |
 | `test-skia-linux-cross` | Linux x64 / ARM64 | glibc ARM64 原生 AOT 与 ABI 审计；musl 在原生 Alpine 容器内发布、运行及解释器审计；两者都运行非 AOT 消费者 |
-| `build-skia-macos` | macOS 15 Intel / ARM64 | 两个版本的 Metal + GL 静态库、RID 包、AOT 实际运行、Mach-O 架构 / 部署版本审计 |
+| `build-skia-macos` | macOS 15 ARM64 | 两个版本的 Metal + GL 静态库、RID 包、AOT 实际运行、Mach-O 架构 / 部署版本审计 |
 | `pack-all` | Linux | 依赖全部 RID 的正式元包、消费 feed 与包体积审计 |
-| `test-all` | Windows / Linux / macOS 的原生 x64 / ARM64 | 三元包消费者（每个 TFM）、无 RID build、16 个发布运行单元、ABI 审计；静态 ANGLE / Vulkan / EGL / GLX 与 macOS 绘制证明 |
-| `build-avalonianative-macos` | macOS 15 ARM64 / Intel，Xcode 26.0.1 | AvaloniaNative RID 包、AOT 窗口/字体与链接测试结果 |
+| `test-all` | Windows 和 Linux x64 / ARM64、macOS ARM64 | 三元包消费者（每个 TFM）、无 RID build、14 个发布运行单元、ABI 审计；静态 ANGLE / Vulkan / EGL / GLX 与 macOS 绘制证明 |
+| `build-avalonianative-macos` | macOS 15 ARM64，Xcode 26.0.1 | AvaloniaNative RID 包、AOT 窗口/字体与链接测试结果 |
 | `build-hostlibs-windows` | Windows | 两个运行时版本 × 两种架构的 HostLib 缓存 |
 | `build-angle-windows` | Windows | `win-x64` / `win-arm64` ANGLE 静态库缓存 |
 | `test-all-windows` | Windows | Static AppHost 与 win-x64 NativeAOT 集成验证 |
@@ -464,11 +464,11 @@ job 通过 `scripts/repo_versions.py` 读取上游版本，workflow 中不写这
 
 ## 缓存约定
 
-推送到 `main` 时运行完整构建，覆盖 `native/skiasharp/versions.json` 中的两个 SkiaSharp 版本、全部 8 个 RID、AvaloniaNative 的两个 macOS RID，以及 AppHost 构建与回归测试。`pack-all` 聚合所有原生 RID 包与正式元包，上传 `nuget-native-all`，随后在 8 个原生 RID 上验收。musl 测试在对应架构的 Alpine 容器中执行；macOS runner 无 Metal 设备时验收 Software，并记录检测结果。`nuget-native-all` 保留 7 天，跨 job sysroot 最多保留 3 天；成功完成后的清理可能更早删除中间工件。
+推送到 `main` 时运行完整构建，覆盖 `native/skiasharp/versions.json` 中的两个 SkiaSharp 版本、全部 7 个 RID、AvaloniaNative 的 `osx-arm64`，以及 AppHost 构建与回归测试。`pack-all` 聚合所有原生 RID 包与正式元包，上传 `nuget-native-all`，随后在 7 个原生 RID 上验收。musl 测试在对应架构的 Alpine 容器中执行；macOS runner 无 Metal 设备时验收 Software，并记录检测结果。`nuget-native-all` 保留 7 天，跨 job sysroot 最多保留 3 天；成功完成后的清理可能更早删除中间工件。
 
 原生库产物键按组件、版本、RID、实际工具链版本，以及对应 recipe 核心 / 平台模块 / profile / Dockerfile / 校验和与相关 Task 片段生成。版本表（HostLibs、SkiaSharp 的 `versions.json` 与 AvaloniaNative `conandata.yml` 的 `sources`）只读取当前版本条目，SkiaSharp 4 另含 `upstream-build.json` 中 recipe 校验的上游文件记录；无关 Task、其它平台 profile 和 Python 项目元数据不参与。AppHost 与 NativeAOT 共享 Skia 3 产物。`plan-all` 运行 `tests/native` 的缓存键边界测试。
 
-产物 miss 时恢复同组件、版本、RID、工具链前缀的编译缓存。Skia、HarfBuzz、ANGLE 和 HostLibs 使用 sccache 0.18，关闭直接模式。HostLibs 保留 MSVC 预编译头，只缓存独立对象；Clang 预编译头在当前目录重新生成。AvaloniaNative 使用 ccache depend 模式与正常模块头文件校验。单元上限：Windows Skia 128 MiB、ANGLE 64 MiB、Windows HostLibs 256 MiB、Linux glibc / musl HostLibs 512 MiB、Linux / macOS Skia 64 MiB、AvaloniaNative 32 MiB，合计 5.44 GiB；另为产物、目标 sysroot 和工具缓存留出空间。旧输入代际由 Actions LRU 回收。
+产物 miss 时恢复同组件、版本、RID、工具链前缀的编译缓存。Skia、HarfBuzz、ANGLE 和 HostLibs 使用 sccache 0.18，关闭直接模式。HostLibs 保留 MSVC 预编译头，只缓存独立对象；Clang 预编译头在当前目录重新生成。AvaloniaNative 使用 ccache depend 模式与正常模块头文件校验。单元上限：Windows Skia 128 MiB、ANGLE 64 MiB、Windows HostLibs 256 MiB、Linux glibc / musl HostLibs 512 MiB、Linux / macOS Skia 64 MiB、AvaloniaNative 32 MiB，合计 5.28 GiB；另为产物、目标 sysroot 和工具缓存留出空间。旧输入代际由 Actions LRU 回收。
 
 CI 使用原生库产物缓存和编译缓存。Linux Skia 热命中直接恢复压缩目标 rootfs，不拉取 cross 镜像。HostLibs 只在缓存未命中时拉取官方构建容器；Linux 模板的链接和 Static AppHost 矩阵每次拉取最新运行时的容器，因为 .NET 11 HostLibs 中以 PGO 构建的 GC 用 LTO 编译，含 LLVM bitcode，只有不低于编译它的 LLVM 才能链接。静态图形库的实际后端与绘制验收在 `test-all` 中执行。
 

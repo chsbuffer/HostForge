@@ -20,29 +20,27 @@ public class AvaloniaNativeTests
         WriteFixtureNuGetConfig(root);
         try
         {
-            CommandResult missing = await PackFixtureAsync(root, "osx-arm64");
+            const string rid = "osx-arm64";
+            CommandResult missing = await PackFixtureAsync(root, rid);
             await Assert.That(missing.ExitCode).IsNotEqualTo(0);
             AssertEx.Contains(missing.CombinedOutput, "Build the AvaloniaNative payload first");
 
-            foreach (string rid in new[] { "osx-x64", "osx-arm64" })
-            {
-                await CreatePayloadFixtureAsync(payloads, rid);
-                CommandResult pack = await PackFixtureAsync(root, rid);
-                AssertEx.Success(pack, $"pack {rid}");
+            await CreatePayloadFixtureAsync(payloads, rid);
+            CommandResult pack = await PackFixtureAsync(root, rid);
+            AssertEx.Success(pack, $"pack {rid}");
 
-                string id = $"ChsBuffer.Avalonia.Native.Static.{rid}";
-                using ZipArchive zip = ZipFile.OpenRead(Path.Combine(packages, $"{id}.{version}.nupkg"));
-                ZipArchiveEntry registration = zip.GetEntry($"buildTransitive/{id}.targets") ?? throw new InvalidOperationException("Missing package registration.");
-                using var reader = new StreamReader(registration.Open());
-                string xml = await reader.ReadToEndAsync();
-                AssertEx.Contains(xml, $"<Rid>{rid}</Rid>");
-                AssertEx.Contains(xml, $"<AvaloniaVersion>{RepoContext.AvaloniaNativeVersion}</AvaloniaVersion>");
-                AssertEx.Contains(xml, "$(MSBuildThisFileDirectory)");
-                AssertEx.NotContains(xml, RepoContext.RepoRoot);
-                await Assert.That(zip.GetEntry($"build/native/{rid}/libAvaloniaNative.a")).IsNotNull();
-                await Assert.That(zip.GetEntry("licenses/licence.md")).IsNotNull();
-                await Assert.That(zip.Entries.Any(entry => entry.FullName.StartsWith("runtimes/", StringComparison.Ordinal))).IsFalse();
-            }
+            string id = $"ChsBuffer.Avalonia.Native.Static.{rid}";
+            using ZipArchive zip = ZipFile.OpenRead(Path.Combine(packages, $"{id}.{version}.nupkg"));
+            ZipArchiveEntry registration = zip.GetEntry($"buildTransitive/{id}.targets") ?? throw new InvalidOperationException("Missing package registration.");
+            using var reader = new StreamReader(registration.Open());
+            string xml = await reader.ReadToEndAsync();
+            AssertEx.Contains(xml, $"<Rid>{rid}</Rid>");
+            AssertEx.Contains(xml, $"<AvaloniaVersion>{RepoContext.AvaloniaNativeVersion}</AvaloniaVersion>");
+            AssertEx.Contains(xml, "$(MSBuildThisFileDirectory)");
+            AssertEx.NotContains(xml, RepoContext.RepoRoot);
+            await Assert.That(zip.GetEntry($"build/native/{rid}/libAvaloniaNative.a")).IsNotNull();
+            await Assert.That(zip.GetEntry("licenses/licence.md")).IsNotNull();
+            await Assert.That(zip.Entries.Any(entry => entry.FullName.StartsWith("runtimes/", StringComparison.Ordinal))).IsFalse();
 
             CommandResult meta = await PackFixtureAsync(root);
             AssertEx.Success(meta, "pack meta");
@@ -50,10 +48,9 @@ public class AvaloniaNativeTests
             ZipArchiveEntry nuspec = metaZip.Entries.Single(entry => entry.FullName.EndsWith(".nuspec", StringComparison.Ordinal));
             using Stream stream = nuspec.Open();
             XDocument document = XDocument.Load(stream);
-            XElement[] dependencies = document.Descendants().Where(element => element.Name.LocalName == "dependency").ToArray();
-            await Assert.That(dependencies.Length).IsEqualTo(2);
-            foreach (XElement dependency in dependencies)
-                await Assert.That((string?)dependency.Attribute("version")).IsEqualTo($"[{version}]");
+            XElement dependency = document.Descendants().Single(element => element.Name.LocalName == "dependency");
+            await Assert.That((string?)dependency.Attribute("id")).IsEqualTo(id);
+            await Assert.That((string?)dependency.Attribute("version")).IsEqualTo($"[{version}]");
         }
         finally
         {
@@ -112,15 +109,10 @@ public class AvaloniaNativeTests
     [Test]
     public async Task MacOS_PublishesStaticNativeAndDrawsText()
     {
-        if (!OperatingSystem.IsMacOS())
-            Skip.Test("AvaloniaNative execution requires macOS.");
+        if (!OperatingSystem.IsMacOS() || RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
+            Skip.Test("AvaloniaNative execution requires macOS arm64.");
 
-        string rid = RuntimeInformation.ProcessArchitecture switch
-        {
-            Architecture.Arm64 => "osx-arm64",
-            Architecture.X64 => "osx-x64",
-            _ => throw new PlatformNotSupportedException()
-        };
+        const string rid = "osx-arm64";
         string project = Path.Combine(RepoContext.RepoRoot, "tests/HostForge.AvaloniaNative.Tests/Smoke/AvaloniaNativeSmoke.csproj");
         string output = Path.Combine(RepoContext.RepoRoot, "artifacts/avalonianative-smoke", rid);
         // Restore takes ChsBuffer packages only from the local package directory; name a missing pack directly.
@@ -171,13 +163,11 @@ public class AvaloniaNativeTests
         (string, string, bool, bool, string)[] cases =
         [
             (current, "osx-arm64", true, true, "PINVOKE=libAvaloniaNative"),
-            (current, "osx-x64", true, true, "PINVOKE=libAvaloniaNative"),
             (MismatchedAvaloniaVersion, "osx-arm64", true, true, "HFG0004"),
             (MismatchedAvaloniaVersion, "osx-arm64", false, true, "INACTIVE"),
             (current, "linux-x64", true, true, "INACTIVE"),
             (current, "osx-arm64", false, true, "INACTIVE"),
-            (current, "osx-arm64", true, false, "HFG1001"),
-            (current, "osx-x64", true, false, "HFG1001")
+            (current, "osx-arm64", true, false, "HFG1001")
         ];
         return cases.Select(testCase => (Func<(string, string, bool, bool, string)>)(() => testCase));
     }
@@ -206,10 +196,8 @@ public class AvaloniaNativeTests
                   </PropertyGroup>
                   <ItemGroup>
                     <PackageReference Include="Avalonia.Native" Version="{{version}}" />
-                    <HostForgeStaticPackage Include="test-arm64" Component="Avalonia.Native" Rid="osx-arm64" AvaloniaVersion="{{RepoContext.AvaloniaNativeVersion}}" NativeDir="{{escapedRoot}}/"
-                                                   Condition="'{{hasPayload}}' == 'true' or '{{rid}}' != 'osx-arm64'" />
-                    <HostForgeStaticPackage Include="test-x64" Component="Avalonia.Native" Rid="osx-x64" AvaloniaVersion="{{RepoContext.AvaloniaNativeVersion}}" NativeDir="{{escapedRoot}}/"
-                                                   Condition="'{{hasPayload}}' == 'true' or '{{rid}}' != 'osx-x64'" />
+                    <HostForgeStaticPackage Include="test" Component="Avalonia.Native" Rid="{{(hasPayload ? "osx-arm64" : "unmatched")}}"
+                                            AvaloniaVersion="{{RepoContext.AvaloniaNativeVersion}}" NativeDir="{{escapedRoot}}/" />
                     <ResolvedFileToPublish Include="libAvaloniaNative.dylib;libSkiaSharp.dylib;libHarfBuzzSharp.dylib" />
                   </ItemGroup>
                   <Import Project="{{targets}}" />

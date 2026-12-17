@@ -29,7 +29,7 @@
   </PropertyGroup>
 
   <Target Name="_ValidateAvaloniaHostRid">
-    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(AvaloniaHostRid)', '^(win|linux|linux-musl|osx)-(x64|arm64)$'))"
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(AvaloniaHostRid)', '^((win|linux|linux-musl)-(x64|arm64)|osx-arm64)$'))"
            Text="AvaloniaHostRid='$(AvaloniaHostRid)' is not a supported 64-bit RID." />
   </Target>
 

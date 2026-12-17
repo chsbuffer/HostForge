@@ -25,9 +25,9 @@
   </PropertyGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
   <ItemGroup>
-    <_StaticGraphicsRid Include="win-x64;win-arm64;linux-x64;linux-arm64;linux-musl-x64;linux-musl-arm64;osx-x64;osx-arm64" Condition="'$(StaticGraphicsComponent)' == 'SkiaSharp'" />
+    <_StaticGraphicsRid Include="win-x64;win-arm64;linux-x64;linux-arm64;linux-musl-x64;linux-musl-arm64;osx-arm64" Condition="'$(StaticGraphicsComponent)' == 'SkiaSharp'" />
     <_StaticGraphicsRid Include="win-x64;win-arm64" Condition="'$(StaticGraphicsComponent)' == 'Angle'" />
-    <_StaticGraphicsRid Include="osx-x64;osx-arm64" Condition="'$(StaticGraphicsComponent)' == 'Avalonia.Native'" />
+    <_StaticGraphicsRid Include="osx-arm64" Condition="'$(StaticGraphicsComponent)' == 'Avalonia.Native'" />
     <PackageReference Include="@(_StaticGraphicsRid->'ChsBuffer.$(StaticGraphicsComponent).Static.%(Identity)')" Version="[$(_NativeVersion)]" />
     <None Include="README.md" Pack="true" PackagePath="" />
   </ItemGroup>
